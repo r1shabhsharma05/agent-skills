@@ -200,6 +200,12 @@ status="$(cd -- "$repo" && run --repo '' "$empty_repo_record")"
 [[ "$status" == 2 && ! -s "$root/out" ]] || fail "empty --repo exits 2 with no stdout (got $status)"
 awk 'END { exit !(NR == 1 && /^usage:/) }' "$root/err" || fail 'empty --repo prints one usage line on stderr'
 [[ ! -e "$empty_repo_record" && ! -e "$empty_repo_record.lock" ]] || fail 'empty --repo creates neither record nor lock'
+folder_record="$root/folder-record"
+mkdir -- "$folder_record"
+status="$(run "$folder_record")"
+[[ "$status" == 2 && ! -s "$root/out" ]] || fail "a folder as the record exits 2 with no stdout (got $status)"
+[[ "$(cat "$root/err")" == "handoff-checkpoint: the record is a folder, not a file: $folder_record" ]] || fail 'a folder as the record prints one line saying why'
+[[ ! -e "$folder_record.lock" ]] || fail 'a folder as the record leaves no lock file'
 ok 'unusable input exits 2 with one line'
 non_git
 locked_write
