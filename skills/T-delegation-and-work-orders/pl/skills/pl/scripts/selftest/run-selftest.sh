@@ -116,6 +116,28 @@ for flag in --log --ring --from --journey --startup-deadline --since-bytes; do
     fi
 done
 
+# Leading zeros are decimal, not octal: --since-bytes 010 starts at byte 10 (-c +11),
+# and --startup-deadline 08 behaves like 8 on a log that never appears (exit 3).
+status=0
+bash "$log_watch" --log "$test_dir/none.log" --print --since-bytes 010 \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+if [[ "$status" -ne 0 || -s "$test_dir/stderr" ]] ||
+    ! grep -Fq 'tail -F -c +11 -- ' "$test_dir/stdout"; then
+    printf 'log-watch.sh --print --since-bytes 010: expected exit 0, empty stderr and a command with -c +11, got exit %s\n' "$status" >&2
+    cat -- "$test_dir/stdout" "$test_dir/stderr" >&2
+    exit 1
+fi
+
+status=0
+timeout 14 bash "$log_watch" --log "$test_dir/none.log" --startup-deadline 08 \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+if [[ "$status" -ne 3 ]] ||
+    ! grep -Fq 'NEVER-STARTED | no output within 8s.' "$test_dir/stdout"; then
+    printf 'log-watch.sh --startup-deadline 08: expected exit 3 and NEVER-STARTED within 8s, got exit %s\n' "$status" >&2
+    cat -- "$test_dir/stdout" "$test_dir/stderr" >&2
+    exit 1
+fi
+
 mkdir -- "$test_dir/bin"
 ln -s -- "$(command -v sed)" "$test_dir/bin/sed"
 cat >"$test_dir/docker-help" <<'HELP'
