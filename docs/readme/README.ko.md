@@ -4,21 +4,29 @@ Sno Agent Skills를 쓰면 Claude Code, Codex, Antigravity, Grok Build, OpenCode
 
 **Read in other languages:** [English](../../README.md) · [中文](README.zh-CN.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Русский](README.ru.md) · **한국어** · [日本語](README.ja.md) · [繁體中文](README.zh-TW.md)
 
-Sno Station을 설치하지 않고도 원하는 스킬을 고를 수 있습니다.
+Sno Station 없이 스킬을 한 번에 설치합니다. 질문은 전혀 나오지 않습니다:
 
 ```bash
-npx skills add sno-ai/agent-skills
+npx -y skills add sno-ai/agent-skills -y
 ```
 
 하나만 설치하려면 `<name>`을 `less-is-more` 같은 스킬 이름으로 바꾸세요.
 
 ```bash
-npx skills add sno-ai/agent-skills --skill <name>
+npx -y skills add sno-ai/agent-skills --skill <name> -y
 ```
+
+목록에서 직접 고르려면 이 명령을 실행하세요. 터미널에서 몇 가지 질문을 합니다:
+
+```bash
+npx skills add sno-ai/agent-skills
+```
+
+프로젝트 폴더에서 실행하세요. `-g`를 붙이면 모든 프로젝트에 설치됩니다. `cos`와 `pl`은 Sno Station과 함께 설치해야 온전히 갖춰집니다.
 
 일부 스킬은 실행할 때 Sno Station 프로그램이 필요합니다. 프로그램까지 모두 설치하려면 에이전트에게 `install sno.ai from GitHub: https://sno.ai/install/skills`라고 말하세요.
 
-- [`peer-review`](../../skills/J-peer-review-and-audit/peer-review/) — 다른 회사의 AI가 새 세션에서 변경 사항을 검토합니다.
+- [`peer-review`](../../skills/J-peer-review-and-audit/peer-review/) — 다른 회사의 AI가 새 세션에서 변경 사항을 검토합니다. 리뷰어는 돌아가며 맡고, 지적이 실제 문제로 확인된 리뷰어가 더 자주 뽑힙니다.
 - [`less-is-more`](../../skills/J-peer-review-and-audit/less-is-more/) — 문제를 푸는 데 필요한 코드만 남기고 불필요한 복잡성을 걷어 냅니다.
 - [`rotate-agent`](../../skills/S-communication-and-handoff/rotate-agent/) / [`handoff`](../../skills/S-communication-and-handoff/handoff/) — 사용 한도에 도달하기 전에 다른 에이전트에게 작업과 이어서 진행할 커밋을 넘깁니다.
 - [`think-deeper`](../../skills/T-delegation-and-work-orders/think-deeper/) — 요청의 전제를 확인하고 더 구체적인 요청문을 제안한 뒤 승인을 기다립니다.
@@ -48,7 +56,8 @@ npx skills add sno-ai/agent-skills --skill <name>
 
 1. **변경을 끝냈고, 검토를 받고 싶다.** "peer-review this"라고 말하세요. 다른 벤더의
    리뷰어가 아무 맥락 없이 읽고 실제로 쓰면 어디가 깨지는지 보고합니다. 작성자는 근본
-   원인을 고치고, 리뷰가 깨끗하게 나올 때까지 이 왕복이 계속됩니다.
+   원인을 고치고, 리뷰가 깨끗하게 나올 때까지 이 왕복이 계속됩니다. 리뷰어의 사용량이
+   바닥났으면 다음 리뷰어가 알아서 이어받습니다.
 2. **자기 전에 긴 작업을 걸어 둔다.** "arm rotate-agent"라고 말하세요. 밤사이 작업 중인
    에이전트의 사용량이 기준선까지 떨어지면, 라우팅 표에서 선택한 새 에이전트에게 일을 넘깁니다.
    파일 하나 건드리기 전에 인수인계서부터 확인한 다음에요.
@@ -78,12 +87,12 @@ npx skills add sno-ai/agent-skills --skill <name>
 | "리뷰어 서브에이전트가 2주 동안 커밋마다 검사했어요. 86번 돌려서 막은 건 딱 한 번." | 하네스가 자기 자신을 리뷰하면 진짜 문제는 안 나옵니다. 리뷰어는 언제나 다른 하네스의 다른 모델이고, 작성자의 대화는 한 줄도 모릅니다. | `peer-review` |
 | "Codex는 리뷰를 끝낼 줄을 몰라요." | 스킬에 상한을 박아 뒀습니다. 코드는 3라운드, 계획은 5라운드, 테스트는 1라운드. 그다음엔 멈추고 사람을 기다립니다. 15분 동안 아무것도 쓰지 않은 실행은 멈춘 걸로 보고 종료합니다. | `peer-review`, `codex-coder`, `heartbeat` |
 | "Codex는 바이트 하나하나를 범죄자 취급해요." | 혹시 몰라 넣은 안전장치, 차단기, 해시는 리뷰가 제일 먼저 지웁니다. 실제로 관찰된 실패가 요구하지 않는 한 아무것도 들어가지 않습니다. | `less-is-more` |
-| "Claude가 이건 안 바꾸겠다고 할 때, 그 이유가 다음에 Codex가 읽는 어딘가에 남긴 하나요?" | 모든 지적은 한 번만 기록되고, 상태는 사람만 바꿀 수 있습니다. 같은 지적이 또 나오면 새 항목이 아니라 기존 행이 갱신되고, 앞선 판정은 다음 리뷰에 넘겨집니다. | `peer-review` 지적 장부 |
+| "Claude가 이건 안 바꾸겠다고 할 때, 그 이유가 다음에 Codex가 읽는 어딘가에 남긴 하나요?" | 모든 지적은 한 번만 기록됩니다. 지적을 확인한 에이전트가 진짜인지 틀렸는지 표시하고, 틀렸다고 할 때는 증거를 함께 남깁니다. 여러분이 판정하면 그 판정이 에이전트의 판정을 대신합니다. 같은 지적이 또 나오면 새 항목이 아니라 기존 행이 갱신되고, 앞선 판정은 다음 리뷰에 넘겨집니다. | `peer-review` 지적 장부 |
 | "다 했다면서요. 아무 일도 안 일어났는데." | 작업에는 성공 기준 목록이 글로 붙고, 기준마다 실제 실행으로 통과/실패가 갈립니다. 에이전트의 "다 했어요"는 아무 의미가 없습니다. | `pl` 작업 지시서 |
 | "내일도 오늘이랑 똑같은 실수를 해요." | 매일 밤 별도의 모델이 그날 세션을 읽고, 여러분이 바로잡은 내용을 한 줄짜리 교훈으로 만듭니다. 무엇을 남길지는 여러분이 승인합니다. 병목은 사람 쪽입니다. | Self Learning (`R` 스킬) |
 | "서브에이전트 절반은 컨텍스트 창만 새로 받은 한 줄짜리 명령이었어요." | 절차는 서브에이전트가 아니라 스킬에 둡니다. 에이전트는 둘만 남깁니다. 계획과 실행, 그리고 리뷰. 값을 하는 분업은 이 두 가지뿐이니까요. | 스킬 전체 |
 
-오른쪽 칸의 스킬은 전부 이 저장소에 있고, 여러분의 에이전트에 공짜로 복사해 쓸 수 있습니다. 스킬들이 같이 쓰는 메모리, 인수인계를 터뜨리는 사용량 감시, 교훈을 써 내는 야간 실행은 [Sno Station](https://github.com/sno-ai/sno-station)에 있습니다. Sno Station을 설치하면 여기 있는 스킬도 전부 같이 들어오니, 한 번에 전부를 경험할 수 있습니다.
+오른쪽 칸의 스킬은 전부 이 저장소에 있고, 여러분의 에이전트에 공짜로 복사해 쓸 수 있습니다. 스킬들이 같이 쓰는 메모리, 인수인계를 터뜨리는 사용량 감시, 교훈을 써 내는 야간 실행은 [Sno Station](https://github.com/sno-ai/sno-station)에 있습니다. [Sno Station을 설치하면](#sno-station으로-스킬-전부-설치) 여기 있는 스킬도 전부 같이 들어오니, 한 번에 전부를 경험할 수 있습니다.
 
 ## 나는 잤다. 에이전트들은 교대했다.
 
@@ -106,15 +115,31 @@ npx skills add sno-ai/agent-skills --skill <name>
 [Sno Station의 증거 폴더](https://github.com/sno-ai/sno-station/tree/main/docs/evidence/rotation-2026-09-18)에
 공개해 두었습니다.
 
-## 등잔 밑은 옆 사람이 비춘다.
+## AI 셋이 같은 파일을 읽었다. 버그를 본 건 하나였다.
 
-어느 에이전트에게든 상대의 작업을 `peer-review`하라고 시키세요. 리뷰어는 언제나 대화를 본 적
-없는 새 세션에서 일하고, 에이전트가 둘이면 반드시 다른 쪽이 맡습니다. 리뷰가 매번 문제를 찾는
-건 아닙니다. 다만 작성자가 볼 수 없던 문제를 꾸준히 찾아냅니다. 자기를 리뷰하는 에이전트는
-코드를 쓸 때와 똑같은 버릇을 리뷰에도 들고 오기 때문입니다.
+이미 고친 버그가 있던 파일을 골라, 고치기 전 버전을 리뷰어 셋에게 줬습니다. Claude는 문제를 다섯 개
+들고 왔습니다. Grok은 여섯 개. Gemini는 네 개였고, 그 넷 중 하나가 바로 그 버그였습니다.
+
+그래서 `peer-review`는 리뷰어 하나를 정해 두고 계속 쓰지 않습니다. "peer-review this"라고 말하면
+이렇게 돌아갑니다.
+
+- **다음 라운드는 처음 보는 눈에게.** 여러분의 변경을 이미 읽은 리뷰어는 줄 맨 뒤로 가고, 아직 못 본
+  리뷰어가 먼저 맡습니다.
+- **맞힌 쪽이 더 자주 뽑힙니다.** 지적은 하나하나 확인해서 진짜인지 틀렸는지 표시합니다. 지적이
+  진짜로 확인된 리뷰어가 더 자주 앞에 섭니다. 나머지에게도 차례는 돌아갑니다. 다음번에 찾아내는 건
+  그중 하나일 수도 있으니까요.
+- **사용량이 바닥났다면 다음 리뷰어가 맡습니다.** 로그아웃 상태이거나, 멈춰 버리거나, 판정 없이
+  답할 때도 마찬가지입니다. 한번은 리뷰어가 이제 시작하겠다는 말 한 문장만 보냈는데, 그게 문제없는
+  리뷰로 집계된 적이 있습니다. 지금은 실패한 리뷰로 칩니다.
+
+전부 잡아내지는 못합니다. 2026년 12월에 저희의 옛 버그 다섯 개(위의 버그 포함)를 이 방식으로 시험해 봤습니다. 두 개에서는
+저희가 고쳤던 문제를 누군가 찾아냈고, 나머지 세 개에서는 아무도 찾지 못했습니다.
+
+리뷰어는 언제나 대화를 본 적 없는 새 세션에서 일하고, 작성자와 같은 벤더인 경우는 절대 없습니다.
+자기를 리뷰하는 에이전트는 코드를 쓸 때와 똑같은 버릇을 리뷰에도 들고 오기 때문입니다.
 
 공개한 사례 하나. 한 에이전트가 세 번을 훑으면서 이미 알려진 고위험 버그를 놓치거나 제쳐
-두었는데, 다른 에이전트가 한 번 다시 읽고 그걸 되돌려 보냈습니다. 기록은
+두었는데, 다른 벤더의 에이전트가 한 번 다시 읽고 그걸 되돌려 보냈습니다. 기록은
 [cross-vendor-security-audit](#cross-vendor-security-audit--버린-것을-다시-읽는-보안-감사)에 있습니다.
 
 `catch-report`는 이걸 숫자로 보여 줍니다. 두 번째 에이전트가 잡은 문제 수, 그리고 에이전트들이
@@ -144,6 +169,8 @@ codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
 
 - **순서, 비중, 고정.** 한 줄의 그룹을 차례로 시도하고, 그룹 안에서는 가중치에 따라 일을 나눕니다.
   줄 끝에 `"default"`가 있으면 기본 줄로 넘어가고, 없으면 그 줄의 조합으로 고정합니다.
+- **리뷰어는 돌아가며 맡고, 결과로 정합니다.** 기본 줄에서는 지적이 실제 문제로 확인된 리뷰어가 더 자주
+  뽑히고, 두 번째 라운드는 아직 그 작업을 보지 않은 리뷰어가 맡습니다. 에이전트용 줄을 직접 쓰면 그 순서를 지킵니다.
 - **사용량부터 확인합니다.** 일을 맡기기 전에 각 에이전트의 남은 사용량을 읽습니다. 벤더가 모델별로
   따로 집계하면 모델마다 읽습니다. 남은 양이 없거나, 로그아웃 상태이거나, 응답 시간이 초과되거나,
   답이 비어 있으면 다음 후보가 맡습니다.
@@ -198,6 +225,8 @@ curl -fsSL https://sno.ai/install/skills | sh
 **이미 Sno Station이 있다면?** `sno setup`을 실행하면 에이전트에 스킬이 설치됩니다. 나중에
 에이전트를 하나 더 들이면 한 번 더 실행하세요.
 
+**Windows를 쓰나요?** Sno Station은 WSL2 안에서 돌아갑니다. 명령을 WSL2에 붙여 넣으세요.
+
 ### 스킬 하나만 설치
 
 아래 프롬프트 중 하나를 복사 버튼으로 복사해 에이전트 채팅창에 붙여 넣으세요. 에이전트가 스킬을
@@ -207,25 +236,26 @@ curl -fsSL https://sno.ai/install/skills | sh
 프로그램과 로그인된 리뷰어가 필요합니다. 프롬프트가 이 의존성부터 확인합니다.
 
 ```text
-Install only the peer-review skill from https://github.com/sno-ai/agent-skills
-for this project, including its scripts and references.
-Check its dependencies and tell me what is missing before installing anything else.
+Install the peer-review skill for this project with this command:
+npx -y skills add sno-ai/agent-skills --skill peer-review -y
+Then check its dependencies and tell me what is missing before installing anything else.
 ```
 
 **`less-is-more`** 스킬은 에이전트가 코드를 덜 쓰고 쓸데없는 복잡도를 걷어 내게 돕습니다. Sno Station
 없이도 돌아갑니다.
 
 ```text
-Install only the less-is-more skill from https://github.com/sno-ai/agent-skills
-for this project, including its scripts and references.
+Install the less-is-more skill for this project with this command:
+npx -y skills add sno-ai/agent-skills --skill less-is-more -y
 ```
 
 **`tag-team`** 스킬은 한 작업에 에이전트 둘을 붙입니다. 하나는 만들고 하나는 리뷰하며, 지적 사항은
 둘이 알아서 정리합니다. Sno Station의 Reach 프로그램이 필요합니다. 프롬프트가 그것부터 확인합니다.
 
 ```text
-Install only the tag-team skill from https://github.com/sno-ai/agent-skills
-for this project. Check that `sno reach pair --help` works and tell me what is missing
+Install the tag-team skill for this project with this command:
+npx -y skills add sno-ai/agent-skills --skill tag-team -y
+Then check that `sno reach pair --help` works and tell me what is missing
 before installing anything else.
 ```
 
@@ -276,6 +306,9 @@ codex plugin add sno-agent-skills@sno-ai
 - **모든 지적은 자기 자리를 증명해야 합니다.** 실제 사용자가 어떻게 그 지점에 닿는지, 무엇이
   깨지는지, 그리고 스스로 반박해 보려는 정직한 시도까지 적습니다. 리뷰어가 한 말은 버리거나
   누그러뜨리지 않습니다. 오탐으로 의심되는 건 숨기지 않고 표시합니다.
+- **고르는 솜씨가 점점 좋아집니다.** 지난 90일 동안 누구의 지적이 진짜였는지 기억해 두고, 그 리뷰어에게
+  일을 더 맡깁니다. 누가 무엇을 잡았는지 보려면 에이전트에게 peer-review 점수를 물어보세요. 라우팅 표에
+  순서를 직접 써 두었다면 그 순서를 지킵니다.
 - **더하기 전에 덜어 냅니다.** 변경이 보탠 것 중 아무도 필요로 하지 않았던 걸 맨 먼저 나열하고,
   "지금 꼭 고칠 것"과 "그 밖에 발견한 것"을 따로 둡니다. 그래서 리뷰가 새 코드 더미로 변하지
   않습니다.
@@ -699,3 +732,4 @@ Apache-2.0. 처음부터 끝까지 오픈소스입니다. [LICENSE](../../LICENS
 | 처음 해 볼 만한 작은 기여 | [Good first issues](https://github.com/sno-ai/agent-skills/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)와 [CONTRIBUTING.md](../../CONTRIBUTING.md) |
 
 [Sno Station](https://github.com/sno-ai/sno-station)에서는 서로 다른 회사의 에이전트들이 기억을 공유하고 메시지를 주고받으며 서로의 작업을 이어 갈 수 있습니다.
+[모든 스킬과 함께 설치하기](#sno-station으로-스킬-전부-설치)

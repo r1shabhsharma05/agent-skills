@@ -1,5 +1,15 @@
 # Skills
 
+Install the skills into your project, without Sno Station (`cos` and `pl` are complete only with it):
+
+```bash
+npx -y skills add sno-ai/agent-skills -y
+```
+
+For one skill, add `--skill <name>`, for example `--skill less-is-more`. Most skills call Sno Station
+programs: [install Sno Station with every skill](../README.md#all-skills-with-sno-station) (Linux, macOS,
+or WSL2 on Windows). Every other way to install is in the [README](../README.md#install).
+
 Each unit is one skill, or a family of skills that ship together, and lives in the directory of
 its category: `<category>/<unit>/`. `../registry.yaml` records the same category for every unit.
 Category codes and order are fixed: J M S H T R. A skill that ships inside another unit's
@@ -57,7 +67,7 @@ Colleagues review each other's work, and nothing counts as done until it passes 
 - [first-principles-review](J-peer-review-and-audit/first-principles-review/) — challenge an idea or design from first principles
 - [less-is-more](J-peer-review-and-audit/less-is-more/) — write the least code that works and cut what was over-built
 - [owner-intent-audit](J-peer-review-and-audit/owner-intent-audit/) — check plans, tests or code against what the owner actually asked for
-- [peer-review](J-peer-review-and-audit/peer-review/) — adversarial review and fix loop by an independent reviewer
+- [peer-review](J-peer-review-and-audit/peer-review/) — adversarial review and fix loop by reviewers from other vendors, who take turns; the ones whose findings hold up are picked more often
 - [test-writer](J-peer-review-and-audit/test-writer/) — write tests that exercise the real code and can fail when it is wrong
 - [cross-vendor-security-audit](J-peer-review-and-audit/cross-vendor-security-audit/) — security audit in which a model from the other vendor rereads everything the audit set aside
 

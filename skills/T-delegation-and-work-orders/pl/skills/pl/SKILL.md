@@ -47,6 +47,8 @@ never turn an actual functional failure into a pass or quit silently. These defa
 the testing and approval instructions below and in subordinate skills and templates.
 
 Before running the commands below, set `PL_SKILL_DIR` to the absolute path of this skill's directory (the folder holding this SKILL.md) in the same Bash call. Reach is the installed `sno reach` command; it needs no skill directory.
+If the `sno` command itself is missing, Sno Station is not installed: tell the
+person to install it: https://github.com/sno-ai/agent-skills#all-skills-with-sno-station
 
 The pocket-card reminder may add context only. By default, never install or invoke a hook that denies tools
 because a message is unanswered or prevents a session from ending. Read and answer
@@ -358,7 +360,8 @@ situation from a remembered summary of it:
 `charter`, `deliver`, `agentic-time-estimate`, `agentic-walkthrough`. Orca (an optional terminal
 workspace app) is used only if installed; tmux is the primary path. Export `SNO_OWNER_ADDR` (the
 owner's own Reach address, e.g. `owner.me@host1`) before booting: it receives cards for any lane no
-COS has claimed. The scripts check what they use and stop with one message when something is
+COS has claimed. When it is unset and the owner is talking to you in this window, do not ask for it: register this
+window with `join-talk` if it has no seat yet and export this window's own address, because that is where the owner reads. The scripts check what they use and stop with one message when something is
 missing. `spawn-exec.sh` starts a Codex executor unless you pass `--runtime claude`. The frontmatter
 hook prints `references/pocket-card.md` under a `sno setup` or Claude plugin install; installed
 elsewhere, or in Codex, it prints nothing and the pocket card is simply not shown.

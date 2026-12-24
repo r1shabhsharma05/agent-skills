@@ -4,21 +4,29 @@ Con Sno Agent Skills, Claude Code, Codex, Antigravity, Grok Build, OpenCode y He
 
 **Read in other languages:** [English](../../README.md) · [中文](README.zh-CN.md) · [Deutsch](README.de.md) · **Español** · [Français](README.fr.md) · [Русский](README.ru.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [繁體中文](README.zh-TW.md)
 
-Elige las skills que quieras sin instalar Sno Station.
+Instala todas las skills sin Sno Station y sin responder preguntas:
 
 ```bash
-npx skills add sno-ai/agent-skills
+npx -y skills add sno-ai/agent-skills -y
 ```
 
 Para instalar solo una, sustituye `<name>` por su nombre, por ejemplo `less-is-more`.
 
 ```bash
-npx skills add sno-ai/agent-skills --skill <name>
+npx -y skills add sno-ai/agent-skills --skill <name> -y
 ```
+
+Si prefieres elegirlas de una lista, usa este comando. Te hará algunas preguntas en la terminal:
+
+```bash
+npx skills add sno-ai/agent-skills
+```
+
+Ejecuta estos comandos en la carpeta de tu proyecto, o añade `-g` para instalar en todos los proyectos. `cos` y `pl` solo vienen completas con Sno Station.
 
 Algunas skills necesitan programas de Sno Station para funcionar. Para instalarlas todas con sus programas, dile a tu agente `install sno.ai from GitHub: https://sno.ai/install/skills`.
 
-- [`peer-review`](../../skills/J-peer-review-and-audit/peer-review/) — Una IA de otro proveedor revisa tu cambio en una sesión nueva.
+- [`peer-review`](../../skills/J-peer-review-and-audit/peer-review/) — Una IA de otro proveedor revisa tu cambio en una sesión nueva. Los revisores se turnan, y se elige más a menudo a quienes encuentran problemas que resultan reales.
 - [`less-is-more`](../../skills/J-peer-review-and-audit/less-is-more/) — Conserva el código que resuelve el problema y elimina la complejidad innecesaria.
 - [`rotate-agent`](../../skills/S-communication-and-handoff/rotate-agent/) / [`handoff`](../../skills/S-communication-and-handoff/handoff/) — Otro agente recibe la tarea y el commit exacto antes de que se agote la cuota.
 - [`think-deeper`](../../skills/T-delegation-and-work-orders/think-deeper/) — El agente comprueba los supuestos de tu petición y te propone una versión más precisa para que la apruebes.
@@ -46,9 +54,10 @@ Algunas skills necesitan programas de Sno Station para funcionar. Para instalarl
 
 Sigues trabajando igual que siempre, con el agente que prefieras. Y entonces:
 
-1. **Cambio terminado, falta que alguien lo mire.** Di "peer-review this". Un revisor del otro
+1. **Cambio terminado, falta que alguien lo mire.** Di "peer-review this". Un revisor de otro
    proveedor lo lee en frío y te dice qué se rompería en el uso real. El autor corrige la causa de
-   fondo, ronda tras ronda, hasta que la revisión vuelve limpia.
+   fondo, ronda tras ronda, hasta que la revisión vuelve limpia. Si un revisor se queda sin cuota,
+   el siguiente toma el relevo por sí solo.
 2. **Tarea larga en marcha y tú te vas a dormir.** Di "arm rotate-agent". Si de madrugada la cuota
    del agente que trabaja baja hasta el umbral, la tarea pasa a un agente nuevo elegido por la tabla de rutas. Antes de tocar un solo archivo, se verifica el encargo.
 3. **Quieres que se haga a una hora fija.** Di la hora: "revisa el build mañana a las 9" o
@@ -79,12 +88,12 @@ Sigues trabajando igual que siempre, con el agente que prefieras. Y entonces:
 | "Un subagente revisor revisó cada commit durante dos semanas. 86 ejecuciones, frenó exactamente uno." | Un harness que se revisa a sí mismo no encuentra nada real. El revisor siempre es otro modelo en otro harness, sin nada del chat del autor. | `peer-review` |
 | "Codex nunca termina una revisión." | Topes fijos escritos en la skill: 3 rondas para código, 5 para un plan, 1 para tests, y luego se detiene y espera a una persona. Una ejecución que lleva 15 minutos sin escribir nada se mata por atascada. | `peer-review`, `codex-coder`, `heartbeat` |
 | "Codex trata cada byte como si fuera un delincuente." | Las salvaguardas especulativas, los bloqueos y los hashes son lo primero que borra la revisión. No entra nada sin un fallo observado que lo pida. | `less-is-more` |
-| "Cuando Claude dice que no va a cambiar algo, ¿ese motivo queda guardado en algún sitio que Codex lea la próxima vez?" | Cada hallazgo se registra una sola vez, con un estado que solo fija una persona. Si un hallazgo vuelve a salir, se actualiza su fila en vez de aparecer como nuevo, y las decisiones anteriores se pasan a la siguiente revisión. | registro de hallazgos de `peer-review` |
+| "Cuando Claude dice que no va a cambiar algo, ¿ese motivo queda guardado en algún sitio que Codex lea la próxima vez?" | Cada hallazgo se registra una sola vez. El agente que lo comprobó lo marca como real o como erróneo (si es erróneo, con la prueba), y tu decisión sustituye a la del agente. Si un hallazgo vuelve a salir, se actualiza su fila en vez de aparecer como nuevo, y las decisiones anteriores se pasan a la siguiente revisión. | registro de hallazgos de `peer-review` |
 | "Dijo que estaba listo. No pasó nada." | Una tarea lleva una lista escrita de criterios de éxito, cada uno respondido con pasa o no pasa por una ejecución real. Que un agente diga "listo" no cuenta para nada. | órdenes de trabajo de `pl` |
 | "Mañana comete el mismo error que hoy." | Cada noche, un modelo aparte lee las sesiones del día, convierte tus correcciones en lecciones de una línea y tú apruebas lo que se queda. El cuello de botella somos nosotros. | Self Learning (skills `R`) |
 | "La mitad de mis subagentes eran one-liners disfrazados y una ventana de contexto nueva." | Los procedimientos viven en skills, no en subagentes. Quedan dos agentes, uno para planificar y ejecutar y otro para revisar, porque esas dos divisiones son las que valen la pena. | todo el conjunto |
 
-Cada skill de la columna derecha está en este repositorio, libre para copiarla en tus propios agentes. La memoria que comparten, la vigilancia de cuota que dispara el relevo y la ejecución nocturna que escribe las lecciones viven en [Sno Station](https://github.com/sno-ai/sno-station); instálalo y todas las skills de aquí vienen incluidas, así tienes la experiencia completa de una vez.
+Cada skill de la columna derecha está en este repositorio, libre para copiarla en tus propios agentes. La memoria que comparten, la vigilancia de cuota que dispara el relevo y la ejecución nocturna que escribe las lecciones viven en [Sno Station](https://github.com/sno-ai/sno-station); [instálalo](#todas-las-skills-con-sno-station) y todas las skills de aquí vienen incluidas, así tienes la experiencia completa de una vez.
 
 ## Me fui a dormir. Ellos cambiaron de turno.
 
@@ -108,16 +117,32 @@ quién, y `handoff` traspasó el trabajo. Todas las lecturas de cuota, las dos v
 y los commits están publicados en
 [la carpeta de evidencias de Sno Station](https://github.com/sno-ai/sno-station/tree/main/docs/evidence/rotation-2026-09-18).
 
-## Cuatro ojos ven más que dos.
+## Tres IA leyeron el mismo archivo. Una vio el bug.
 
-Pídele a uno de los agentes que pase el trabajo del otro por `peer-review`, en la dirección que
-quieras. El revisor arranca siempre en una sesión nueva que nunca vio la conversación, y en cuanto
-tienes dos agentes, revisa el otro. No todas las revisiones encuentran algo. Pero siguen
-encontrando lo que el autor no podía ver: quien se revisa a sí mismo mira con las mismas
-costumbres con las que escribió el código.
+Tomamos un archivo con un bug que ya habíamos corregido y les dimos la versión rota a tres
+revisores. Claude volvió con cinco problemas. Grok, con seis. Gemini, con cuatro, y uno de esos
+cuatro era el bug.
+
+Por eso `peer-review` no se queda siempre con el mismo revisor. Di "peer-review this" y:
+
+- **La siguiente ronda es para ojos nuevos.** El revisor que ya leyó tu cambio pasa al final de la
+  cola, y el que aún no lo ha visto va primero.
+- **A quien acierta se le elige más.** Cada hallazgo se comprueba y se marca como real o como
+  erróneo. Los revisores cuyos hallazgos se confirman van primero más a menudo. Los demás siguen
+  teniendo su turno, porque la próxima vez puede ser uno de ellos quien lo vea.
+- **¿Sin cuota? Lo toma el siguiente.** Lo mismo si un revisor tiene la sesión cerrada, se queda
+  colgado o responde sin dar un veredicto. Una vez, uno contestó con una sola frase diciendo que se
+  ponía a ello, y aquello contó como una revisión limpia. Ahora cuenta como una revisión fallida.
+
+No lo atrapa todo. En diciembre de 2026 probamos así cinco bugs antiguos nuestros, incluido ese. En dos de ellos,
+alguien encontró lo que habíamos corregido. En los otros tres, nadie.
+
+El revisor trabaja siempre en una sesión nueva que nunca vio la conversación, y nunca es del mismo
+proveedor que el autor. Un agente que se revisa a sí mismo mira con las mismas costumbres con las
+que escribió el código.
 
 Un caso que publicamos: tres pasadas de un mismo agente pasaron por alto un bug conocido de
-gravedad alta o lo dejaron de lado, y una sola relectura del otro lo devolvió a examen. El
+gravedad alta o lo dejaron de lado, y una sola relectura de un agente de otro proveedor lo devolvió a examen. El
 registro está en
 [cross-vendor-security-audit](#cross-vendor-security-audit--una-auditoría-de-seguridad-que-relee-lo-que-descartó).
 
@@ -150,6 +175,9 @@ codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
 - **Orden, reparto y asignaciones fijas.** Cada fila se prueba grupo por grupo. Dentro de
   cada grupo, los agentes se reparten el trabajo según sus pesos. Si la fila termina en
   `"default"`, se pasa a la fila por defecto. Si no, la asignación es fija.
+- **Los revisores se turnan y mandan los resultados.** En la fila por defecto se elige más a menudo a
+  quien encontró problemas que resultaron reales, y la segunda ronda va a quien aún no ha visto el
+  trabajo. Si escribes una fila para un agente, sus revisiones siguen tu orden.
 - **Primero, la cuota.** Se consulta la cuota de cada agente antes de darle trabajo. Si el
   proveedor lleva la cuenta por modelo, se consulta la del modelo en cuestión. Si no hay
   cuota, la sesión está cerrada, se agota el tiempo de espera o la respuesta llega vacía,
@@ -212,6 +240,8 @@ curl -fsSL https://sno.ai/install/skills | sh
 **¿Ya tienes Sno Station?** Ejecuta `sno setup` para instalar las skills en tus agentes.
 Vuelve a ejecutarlo si más adelante añades otro agente.
 
+**¿Usas Windows?** Sno Station funciona dentro de WSL2; pega el comando ahí.
+
 ### Instalar una sola skill
 
 Usa el botón de copiar en cualquiera de los prompts de abajo y pégalo en el chat de tu agente.
@@ -221,25 +251,26 @@ Tu agente encuentra e instala la skill; no tienes que descargar ni copiar archiv
 Necesita programas de Sno Station y un revisor con la sesión iniciada. El prompt comprueba esas dependencias primero.
 
 ```text
-Install only the peer-review skill from https://github.com/sno-ai/agent-skills
-for this project, including its scripts and references.
-Check its dependencies and tell me what is missing before installing anything else.
+Install the peer-review skill for this project with this command:
+npx -y skills add sno-ai/agent-skills --skill peer-review -y
+Then check its dependencies and tell me what is missing before installing anything else.
 ```
 
 **`less-is-more`** ayuda a tu agente a escribir menos código y quitar complejidad innecesaria.
 Funciona sin Sno Station.
 
 ```text
-Install only the less-is-more skill from https://github.com/sno-ai/agent-skills
-for this project, including its scripts and references.
+Install the less-is-more skill for this project with this command:
+npx -y skills add sno-ai/agent-skills --skill less-is-more -y
 ```
 
 **`tag-team`** pone a dos agentes en una misma tarea: uno construye, el otro revisa, y resuelven
 los hallazgos entre ellos. Necesita el programa Reach de Sno Station. El prompt lo comprueba primero.
 
 ```text
-Install only the tag-team skill from https://github.com/sno-ai/agent-skills
-for this project. Check that `sno reach pair --help` works and tell me what is missing
+Install the tag-team skill for this project with this command:
+npx -y skills add sno-ai/agent-skills --skill tag-team -y
+Then check that `sno reach pair --help` works and tell me what is missing
 before installing anything else.
 ```
 
@@ -291,6 +322,10 @@ Si solo quieres las 12 skills que funcionan sin Sno Station, instala `sno-agent-
 - **Cada hallazgo se tiene que ganar su sitio.** Cada uno explica cómo llega a él un usuario real,
   qué se rompe y un intento honesto de refutarlo. Nada de lo que dice el revisor se descarta ni se
   suaviza; un posible falso positivo se etiqueta, no se esconde.
+- **Elige cada vez mejor.** Recuerda de quién eran los hallazgos que resultaron reales en los
+  últimos 90 días y les pasa más trabajo a esos revisores. Pídele a tu agente las puntuaciones de
+  peer-review para ver quién encontró qué. Si escribiste tu propio orden en la tabla de rutas, lo
+  respeta.
 - **Recorta antes de añadir.** Primero enumera lo que el cambio añadió sin que nadie lo
   necesitara, y separa "hay que arreglarlo ya" de "también encontrado", para que una revisión
   nunca acabe en un montón de código nuevo.
@@ -746,3 +781,4 @@ Apache-2.0. Código abierto de punta a punta. Consulta [LICENSE](../../LICENSE).
 | Un primer cambio pequeño para empezar | [Good first issues](https://github.com/sno-ai/agent-skills/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) y [CONTRIBUTING.md](../../CONTRIBUTING.md) |
 
 Con [Sno Station](https://github.com/sno-ai/sno-station), los agentes de distintos proveedores comparten memoria, se envían mensajes y se relevan en el trabajo.
+[Instálalo con todas las skills](#todas-las-skills-con-sno-station).

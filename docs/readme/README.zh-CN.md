@@ -4,21 +4,29 @@
 
 **Read in other languages:** [English](../../README.md) · **中文** · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Русский](README.ru.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [繁體中文](README.zh-TW.md)
 
-不用装 Sno Station，直接挑你要的技能。
+不用装 Sno Station，一条命令装好技能，中间不问任何问题：
 
 ```bash
-npx skills add sno-ai/agent-skills
+npx -y skills add sno-ai/agent-skills -y
 ```
 
 只装一个的话，把 `<name>` 换成技能名，比如 `less-is-more`。
 
 ```bash
-npx skills add sno-ai/agent-skills --skill <name>
+npx -y skills add sno-ai/agent-skills --skill <name> -y
 ```
+
+想从列表里自己挑，就运行这条，它会在终端里问几个问题：
+
+```bash
+npx skills add sno-ai/agent-skills
+```
+
+请在你的项目文件夹里运行；加上 `-g` 就装给所有项目用。`cos` 和 `pl` 要连同 Sno Station 一起装才完整。
 
 有些技能运行时会用到 Sno Station 的程序。想把所有技能和配套程序一起装好，就对 agent 说 `install sno.ai from GitHub: https://sno.ai/install/skills`。
 
-- [`peer-review`](../../skills/J-peer-review-and-audit/peer-review/) — 让另一家厂商的 AI 在新对话里审你的改动。
+- [`peer-review`](../../skills/J-peer-review-and-audit/peer-review/) — 让另一家厂商的 AI 在新对话里审你的改动。审查者轮着上，谁找出的问题属实，谁就更常被选中。
 - [`less-is-more`](../../skills/J-peer-review-and-audit/less-is-more/) — 留下能解决问题的代码，删掉多余的部分。
 - [`rotate-agent`](../../skills/S-communication-and-handoff/rotate-agent/) / [`handoff`](../../skills/S-communication-and-handoff/handoff/) — 在额度用完前把任务交给另一个 agent，告诉它从哪次提交接着做。
 - [`think-deeper`](../../skills/T-delegation-and-work-orders/think-deeper/) — 先核实你提要求时的假设，再把要求改写得更具体，等你确认。
@@ -46,7 +54,7 @@ npx skills add sno-ai/agent-skills --skill <name>
 
 你照旧干你的活，用哪个 agent 随你。不一样的是下面这些时刻：
 
-1. **改完一段代码，想找人把把关。** 说一句 "peer-review this"。另一家厂商的审查者不带任何前情、从零读起，告诉你真用起来会坏在哪儿；作者从根上修，一轮接一轮，直到审查再也挑不出毛病。
+1. **改完一段代码，想找人把把关。** 说一句 "peer-review this"。另一家厂商的审查者不带任何前情、从零读起，告诉你真用起来会坏在哪儿；作者从根上修，一轮接一轮，直到审查再也挑不出毛病。哪个审查者额度用完了，下一个会自动顶上。
 2. **睡前开一个长任务。** 说 "arm rotate-agent"。夜里干活的 agent 额度一掉到阈值，就把任务交给路由表选出的新 agent；交接单核对无误之前，对方一个文件都不碰。
 3. **想让它到点就干。** 直接报时间：“明天 9 点查一下构建”，或者“每天早上 7 点写报告”。到点就有一个 agent 启动，把事办了，对话开着关着都一样。`sno heartbeat --due` 能看到排了哪些。Sno Station 里这一块叫 Finish，细节见[说明](https://github.com/sno-ai/sno-station/blob/main/docs/finish.md)。
 4. **你回来了。** 说 "away brief"。一页纸，最多 60 行：做完了什么，卡在哪儿、为什么卡，什么在等你回话，花了多少额度。
@@ -65,12 +73,12 @@ npx skills add sno-ai/agent-skills --skill <name>
 | “一个审查 subagent 每个 commit 都查，查了两周。跑了 86 次，真拦下来的就一次。” | 同一个 harness 自己审自己，查不出真东西。审查者永远是另一个 harness 里的另一个模型，作者的聊天记录一句不带。 | `peer-review` |
 | “Codex 的审查就没有做完的时候。” | 上限直接写死在技能里：代码 3 轮，计划 5 轮，测试 1 轮，到了就停，等人来定。15 分钟一个字都没写的运行，按卡死处理，直接杀掉。 | `peer-review`, `codex-coder`, `heartbeat` |
 | “Codex 看每个字节都像在看嫌疑犯。” | 凭空想象的防护、拦截和哈希，是审查头一个删的。没有真实观察到的故障来要，什么都不往里加。 | `less-is-more` |
-| “Claude 说某处不改，这个理由存在哪儿了？下回 Codex 读得到吗？” | 每条发现只登记一次，状态只能由人来定。同一条发现再被提出来，只更新原来那一行，不会改头换面当成新问题；之前的裁决会交给下一轮审查。 | `peer-review` 发现台账 |
+| “Claude 说某处不改，这个理由存在哪儿了？下回 Codex 读得到吗？” | 每条发现只登记一次。由核实它的 agent 标明属实还是不成立，标不成立必须附上证据；你要是另有裁决，以你的为准。同一条发现再被提出来，只更新原来那一行，不会改头换面当成新问题；之前的裁决会交给下一轮审查。 | `peer-review` 发现台账 |
 | “它说做完了。结果啥也没发生。” | 任务带一张写好的验收清单，每一项由一次真实运行判定过还是不过。agent 说一句“做完了”，一文不值。 | `pl` 工单 |
 | “明天它还会犯今天的错。” | 每天晚上，另一个模型把当天的会话读一遍，把你的纠正浓缩成一句话的经验，留哪条由你批准。瓶颈在我们人这边。 | Self Learning（`R` 类技能） |
 | “我一半的 subagent，不过是套了个新上下文窗口的一行命令。” | 流程放进技能，不放进 subagent。只留两处 agent 分工：一处把规划和执行分开，一处做审查，因为只有这两刀切下去是划算的。 | 整套技能 |
 
-右栏里的每个技能都在这个仓库里，免费，抄进你自己的 agent 就能用。它们共用的记忆、触发交接的额度监控、每晚写经验的那次运行，在 [Sno Station](https://github.com/sno-ai/sno-station) 里；装上它，这里的技能一个不落全跟着来，整套体验一次到位。
+右栏里的每个技能都在这个仓库里，免费，抄进你自己的 agent 就能用。它们共用的记忆、触发交接的额度监控、每晚写经验的那次运行，在 [Sno Station](https://github.com/sno-ai/sno-station) 里；[装上它](#装全部技能连同-sno-station)，这里的技能一个不落全跟着来，整套体验一次到位。
 
 ## 我睡了，它们自己交了个班
 
@@ -84,11 +92,21 @@ npx skills add sno-ai/agent-skills --skill <name>
 
 那一夜靠的是这里发布的四个技能：`subscription-quota-check` 读额度但不花额度，`heartbeat` 每五分钟读一次数，`rotate-agent` 决定什么时候交、交给谁，`handoff` 负责把活儿挪过去。每一次额度读数、交接单的两个版本和相关 commit，都公开在 [Sno Station 的证据文件夹](https://github.com/sno-ai/sno-station/tree/main/docs/evidence/rotation-2026-09-18)里。
 
-## 当局者迷，旁观者清
+## 三个 AI 看同一个文件，只有一个看出了 bug
 
-让任意一个 agent 对另一个的活儿做 `peer-review`。审查者永远在一个从没看过这段对话的全新会话里干活；只要你装了两个，审查的就一定是另一个。审查不是每次都能挑出毛病。但作者自己看不见的那些，它一次又一次地挑出来，因为 agent 审自己，用的还是写代码时那套习惯。
+我们找了一个文件，里面的 bug 我们早就修好了，然后把没修之前的版本交给三个审查者。Claude 提了五个问题，Grok 提了六个，Gemini 提了四个，那个 bug 就在 Gemini 的四个里。
 
-我们公开过一个案例：同一个 agent 看了三遍，一个已知的高危 bug 要么没看见、要么被放过；换另一个重读一遍，就把它打了回来。记录在 [cross-vendor-security-audit](#cross-vendor-security-audit--安全审计扔掉的再捡回来看一遍) 下面。
+所以 `peer-review` 不会认准一个审查者就一直用下去。你说一句 "peer-review this"，它会这样安排：
+
+- **下一轮换没看过的来。** 已经看过你这次改动的审查者排到队尾，还没看过的排前面。
+- **谁说得准，谁多上。** 每条发现都要经过核实，标明属实还是不成立。发现经得起核实的审查者，更常排在前面。其他的照样有机会上，因为下一次看出问题的，可能就是它们中的一个。
+- **额度用完了？下一个接上。** 审查者没登录、卡住了，或者答了却没给结论，也一样换下一个。有一次，某个审查者只回了一句准备开始之类的话，却被算成了“审查通过”。现在这种情况算审查失败。
+
+它不是什么都抓得到。2026 年 12 月，我们拿自己的五个旧 bug（上面那个也算在内）这样试了一遍：其中两个，有审查者找出了我们当初修的问题；另外三个，谁都没找到。
+
+审查者永远在一个从没看过这段对话的全新会话里干活，而且绝不会和作者是同一家厂商。agent 审自己，用的还是写代码时那套习惯。
+
+我们公开过一个案例：同一个 agent 看了三遍，一个已知的高危 bug 要么没看见、要么被放过；换另一家厂商的 agent 重读一遍，就把它打了回来。记录在 [cross-vendor-security-audit](#cross-vendor-security-audit--安全审计扔掉的再捡回来看一遍) 下面。
 
 `catch-report` 用数字说话：第二个 agent 抓到了多少问题，agent 在自己活儿里又抓到了多少，两个数分开摆，绝不加在一起。
 
@@ -113,6 +131,7 @@ codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
 ```
 
 - **按顺序找，按权重分，也能固定搭档。** 每行按顺序逐组尝试，组内的 agent 按权重分活儿。以 `"default"` 结尾的行会接着试默认行，其余行只用本行列出的搭档。
+- **审查轮着来，谁抓得准谁多上。** 走默认行时，哪个 agent 找出的问题被证实得多，就更常派它；第二轮换一个没看过这份东西的来审。你给某个 agent 单独写了一行，它的审查就照你写的顺序来。
 - **先查额度。** 派活儿前先查每个 agent 的额度。厂商按模型分别算额度，就按模型查。额度用完、没登录、超时或没给出答复，都换下一个。
 - **审查和搭档总是找另一家厂商。** 审查、再看一遍或找搭档时，以实际答复的模型判断厂商。另一家厂商都找不到时，只返回一次拒绝，逐个说明每个 agent 为什么用不了。接手可以交给同一家厂商，额度用完也能接着干。
 - **每个 agent 可以指定模型。** Antigravity 和 Hermes Agent 能用多家厂商的模型，指定一个才参与。OpenCode 没有指定时会用自己的配置。给一个 agent 列出多个模型时，第一个是默认；这个模型自己的额度用完了，就换列表里的下一个。OpenCode 的免费模型也有自己的用量上限，用到上限就换下一个。
@@ -152,6 +171,8 @@ curl -fsSL https://sno.ai/install/skills | sh
 
 **已经装了 Sno Station？** 运行 `sno setup`，把技能装进你的 agent。以后再添新 agent，再跑一次就行。
 
+**用 Windows？** Sno Station 要在 WSL2 里运行，把命令粘到 WSL2 里就行。
+
 ### 只装一个技能
 
 点下面任意一段提示词的复制按钮，粘进 agent 的对话框。agent 自己会找到并装好这个技能，你不用手动下载或复制文件。
@@ -159,23 +180,24 @@ curl -fsSL https://sno.ai/install/skills | sh
 **`peer-review`** 请另一家模型厂商的审查者来检查代码、计划和文档。它需要 Sno Station 的程序和一个已登录的审查者。这段提示词会先检查这些依赖。
 
 ```text
-Install only the peer-review skill from https://github.com/sno-ai/agent-skills
-for this project, including its scripts and references.
-Check its dependencies and tell me what is missing before installing anything else.
+Install the peer-review skill for this project with this command:
+npx -y skills add sno-ai/agent-skills --skill peer-review -y
+Then check its dependencies and tell me what is missing before installing anything else.
 ```
 
 **`less-is-more`** 帮你的 agent 少写代码，砍掉不必要的复杂度。不装 Sno Station 也能用。
 
 ```text
-Install only the less-is-more skill from https://github.com/sno-ai/agent-skills
-for this project, including its scripts and references.
+Install the less-is-more skill for this project with this command:
+npx -y skills add sno-ai/agent-skills --skill less-is-more -y
 ```
 
 **`tag-team`** 让两个 agent 搭档干一件事：一个做，一个审，发现的问题它们自己商量着解决。它需要 Sno Station 的 Reach 程序，这段提示词会先检查它在不在。
 
 ```text
-Install only the tag-team skill from https://github.com/sno-ai/agent-skills
-for this project. Check that `sno reach pair --help` works and tell me what is missing
+Install the tag-team skill for this project with this command:
+npx -y skills add sno-ai/agent-skills --skill tag-team -y
+Then check that `sno reach pair --help` works and tell me what is missing
 before installing anything else.
 ```
 
@@ -214,6 +236,7 @@ codex plugin add sno-agent-skills@sno-ai
 - **真正独立。** 审查在一个全新会话里跑，作者的对话一句不带，只有另一家厂商的回答才算数。没有同厂商兜底。
 - **专抓真正让你肉疼的。** 先用你系统真会产生的输入，把最普通的那条路走一遍，然后才肯在稀奇古怪的边界情况上花一分钟。数据丢失、悄无声息的错误结果、主流程断掉，排在最前；代码风格不在清单上。
 - **每条发现都得站得住。** 每一条都要写清：真实用户怎么走到这一步、坏了什么，再加上一次认真的自我反驳。审查者说的话一句不删、不打折；疑似误报会标出来，不会藏起来。
+- **越来越会挑人。** 它记得最近 90 天里谁的发现属实，把更多审查派给这些审查者。想知道谁抓到了什么，让你的 agent 把 peer-review 的得分调出来看。你要是在路由表里自己写了顺序，就照你的来。
 - **先做减法，再做加法。** 头一件事是列出这次改动里多加了哪些没人需要的东西；“必须马上修”和“顺便发现”分开放，审查永远不会变成又一堆新代码。
 - **文档也能审。** 需求说明、计划、迁移清单会拿到一份结构化报告：哪里会让照着做的人把错的东西交出去。
 
@@ -537,4 +560,4 @@ Apache-2.0。从头到尾都开源。详见 [LICENSE](../../LICENSE)。
 | 问个问题，或者晒晒你做的东西 | [Discussions](https://github.com/sno-ai/agent-skills/discussions) |
 | 找个小改动练练手 | [Good first issues](https://github.com/sno-ai/agent-skills/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) 和 [CONTRIBUTING.md](../../CONTRIBUTING.md) |
 
-用 [Sno Station](https://github.com/sno-ai/sno-station)，不同厂商的 agent 就能共用记忆、互发消息、接着做对方没做完的活儿。
+用 [Sno Station](https://github.com/sno-ai/sno-station)，不同厂商的 agent 就能共用记忆、互发消息、接着做对方没做完的活儿。[连同全部技能一起装好](#装全部技能连同-sno-station)。

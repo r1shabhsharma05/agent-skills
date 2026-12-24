@@ -4,21 +4,29 @@ Sno Agent Skills を使うと、Claude Code、Codex、Antigravity、Grok Build�
 
 **Read in other languages:** [English](../../README.md) · [中文](README.zh-CN.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Русский](README.ru.md) · [한국어](README.ko.md) · **日本語** · [繁體中文](README.zh-TW.md)
 
-Sno Station をインストールせずに、使いたいスキルを選べます。
+Sno Station なしで、スキルをまとめてインストールできます。質問は一切出ません：
 
 ```bash
-npx skills add sno-ai/agent-skills
+npx -y skills add sno-ai/agent-skills -y
 ```
 
 1 つだけインストールするには、`<name>` を `less-is-more` などのスキル名に置き換えてください。
 
 ```bash
-npx skills add sno-ai/agent-skills --skill <name>
+npx -y skills add sno-ai/agent-skills --skill <name> -y
 ```
+
+一覧から自分で選びたい場合は、こちらを実行してください。ターミナルでいくつか質問されます：
+
+```bash
+npx skills add sno-ai/agent-skills
+```
+
+プロジェクトのフォルダーで実行してください。`-g` を付けると、すべてのプロジェクトで使えるようになります。`cos` と `pl` がすべて揃うのは、Sno Station と一緒に入れた場合だけです。
 
 一部のスキルの実行には Sno Station のプログラムが必要です。プログラムも含めてすべて入れるには、エージェントに `install sno.ai from GitHub: https://sno.ai/install/skills` と伝えてください。
 
-- [`peer-review`](../../skills/J-peer-review-and-audit/peer-review/) — 別のベンダーの AI が新しいセッションで変更をレビューします。
+- [`peer-review`](../../skills/J-peer-review-and-audit/peer-review/) — 別のベンダーの AI が新しいセッションで変更をレビューします。レビュアーは交代制で、指摘が本物だったレビュアーほど多く選ばれます。
 - [`less-is-more`](../../skills/J-peer-review-and-audit/less-is-more/) — 問題の解決に必要なコードを残し、余計な複雑さを取り除きます。
 - [`rotate-agent`](../../skills/S-communication-and-handoff/rotate-agent/) / [`handoff`](../../skills/S-communication-and-handoff/handoff/) — 利用上限に達する前に、作業内容と再開するコミットを別のエージェントに引き継ぎます。
 - [`think-deeper`](../../skills/T-delegation-and-work-orders/think-deeper/) — 依頼の前提を確かめ、より具体的な依頼文を提案して、あなたの承認を待ちます。
@@ -48,7 +56,8 @@ npx skills add sno-ai/agent-skills --skill <name>
 
 1. **変更が終わって、誰かに見てほしいとき。** 「peer-review this」と言うだけ。別ベンダーのレビュアーが
    予備知識ゼロで読み、実際に使うと何が壊れるかを報告します。作者は根本原因を直し、レビューが
-   きれいに通るまで何ラウンドでも繰り返します。
+   きれいに通るまで何ラウンドでも繰り返します。クォータが切れているレビュアーがいれば、自動で次の
+   レビュアーに代わります。
 2. **寝る前に長いジョブを流すとき。** 「arm rotate-agent」と言っておく。夜中に作業中のエージェントの
    クォータがしきい値まで減ったら、ルーティング表で選んだ新しいエージェントにタスクを渡します。引き継ぎ内容の
    確認が済むまで、ファイルには一切触れません。
@@ -78,12 +87,12 @@ npx skills add sno-ai/agent-skills --skill <name>
 | 「レビュー用のサブエージェントに 2 週間、全コミットをチェックさせた。86 回走って、止めたのはたった 1 回」 | 自分で自分をレビューするハーネスは、本物の問題を見つけられません。レビュアーは常に、別のハーネスで動く別のモデル。作者のチャットは一切持ちません。 | `peer-review` |
 | 「Codex のレビューが終わらない」 | 上限をスキルに書き込んであります。コードは 3 ラウンド、計画は 5 ラウンド、テストは 1 ラウンド。そこで止まって人を待ちます。15 分間なにも書き出さない実行は、ストールとみなして強制終了します。 | `peer-review`, `codex-coder`, `heartbeat` |
 | 「Codex は 1 バイト残らず犯罪者扱いしてくる」 | 憶測で入れた安全策、ブロッカー、ハッシュは、レビューが真っ先に消すものです。実際に観測された失敗が求めない限り、何も追加しません。 | `less-is-more` |
-| 「Claude が『ここは変えない』と言ったとき、その理由は Codex が次に読める場所に残っているの？」 | 指摘は一度だけ登録され、ステータスを決められるのは人間だけ。同じ指摘がまた出たら新規扱いせず、その行を更新します。過去の判断は次のレビューに引き継がれます。 | `peer-review` 指摘台帳 |
+| 「Claude が『ここは変えない』と言ったとき、その理由は Codex が次に読める場所に残っているの？」 | 指摘は一度だけ登録されます。確認したエージェントが本物か間違いかを記録し、間違いとするなら証拠も添えます。あなたが判断を下せば、エージェントの判断はそれに置き換わります。同じ指摘がまた出たら新規扱いせず、その行を更新します。過去の判断は次のレビューに引き継がれます。 | `peer-review` 指摘台帳 |
 | 「『終わりました』って言ったのに、何も起きてない」 | タスクには成功条件のリストが書面で付き、ひとつひとつが実際の実行で合否判定されます。エージェントの「終わりました」には何の価値もありません。 | `pl` 作業指示 |
 | 「明日も今日と同じミスをする」 | 毎晩、別のモデルがその日のセッションを読み、あなたの指摘を 1 行の教訓にまとめます。何を残すかは、あなたが承認します。ボトルネックは、私たち人間のほうです。 | Self Learning（`R` スキル） |
 | 「サブエージェントの半分は、コンテキストウィンドウを新しくしただけの 1 行コマンドだった」 | 手順はサブエージェントではなくスキルに置く。残すエージェントは二つだけ。計画と実行、そしてレビュー。割に合う分け方は、この二つだからです。 | スキル全体 |
 
-右の列のスキルはすべてこのリポジトリにあり、自分のエージェントに無料でコピーできます。スキル同士が共有する記憶、引き継ぎの引き金を引くクォータ監視、教訓を書く夜のジョブは [Sno Station](https://github.com/sno-ai/sno-station) にあります。Sno Station を入れればここのスキルも全部ついてくるので、すべてを一度に体験できます。
+右の列のスキルはすべてこのリポジトリにあり、自分のエージェントに無料でコピーできます。スキル同士が共有する記憶、引き継ぎの引き金を引くクォータ監視、教訓を書く夜のジョブは [Sno Station](https://github.com/sno-ai/sno-station) にあります。[Sno Station を入れれば](#sno-station-でスキルをまとめて入れる)ここのスキルも全部ついてくるので、すべてを一度に体験できます。
 
 ## 寝ている間に、シフト交代は済んでいた。
 
@@ -107,15 +116,31 @@ npx skills add sno-ai/agent-skills --skill <name>
 [Sno Station のエビデンスフォルダ](https://github.com/sno-ai/sno-station/tree/main/docs/evidence/rotation-2026-09-18)で
 公開しています。
 
-## 自分のアラは、他人のほうがよく見える。
+## 3 つの AI が同じファイルを読んだ。バグに気づいたのは 1 つだけ。
 
-どちらのエージェントにでも、相手の仕事を `peer-review` させてください。レビュアーは必ず会話を一度も
-見ていない新しいセッションで作業し、エージェントが二人いれば必ずもう一方が担当します。レビューで毎回
-問題が見つかるわけではありません。それでも作者自身には見えない問題を、レビューは見つけ続けます。
-自分で自分をレビューすると、コードを書いたときと同じクセのまま読んでしまうからです。
+すでに直したバグのあるファイルを用意し、直す前の版を 3 人のレビュアーに渡しました。Claude が挙げた問題は
+5 件。Grok は 6 件。Gemini は 4 件で、そのうちの 1 件がそのバグでした。
+
+だから `peer-review` は、一人のレビュアーを決めて頼り続けることはしません。「peer-review this」と言うと、
+こう動きます。
+
+- **次のラウンドは、まだ見ていない目に。** あなたの変更をすでに読んだレビュアーは列の最後に回り、まだ
+  見ていないレビュアーが先になります。
+- **当たっていた人ほど、多く選ばれる。** 指摘はひとつずつ確かめて、本物か間違いかを記録します。指摘が
+  本物だったレビュアーほど、先頭に立つ回数が増えます。ほかのレビュアーにも順番は回ってきます。次に
+  見つけるのは、そのうちの誰かかもしれないからです。
+- **クォータ切れなら、次の人が引き受ける。** ログアウトしている、固まった、結論のない答えを返した、
+  という場合も同じです。以前、「これから始めます」という趣旨の一文だけを返してきたレビュアーがいて、
+  それが「問題なし」のレビューとして数えられていました。今は、失敗したレビューとして扱います。
+
+すべてを見つけられるわけではありません。2026 年 12 月に、私たち自身の過去のバグ 5 つ（上のバグもその 1 つ）をこの方法で試しました。
+2 つでは、私たちが直した問題を誰かが見つけました。残りの 3 つでは、誰も見つけられませんでした。
+
+レビュアーは必ず、会話を一度も見ていない新しいセッションで作業し、作者と同じベンダーになることは
+決してありません。自分で自分をレビューすると、コードを書いたときと同じクセのまま読んでしまうからです。
 
 公開している事例をひとつ。同じエージェントが 3 回通しても、既知の深刻度「高」のバグを見逃すか、
-脇に置いてしまった。もう一方のエージェントが 1 回読み直しただけで、それを差し戻しました。記録は
+脇に置いてしまった。別のベンダーのエージェントが 1 回読み直しただけで、それを差し戻しました。記録は
 [cross-vendor-security-audit](#cross-vendor-security-audit--捨てたものまで読み直すセキュリティ監査) にあります。
 
 `catch-report` はこれを数字にします。二人目のエージェントが見つけた問題の数と、エージェントが自分の仕事の
@@ -145,6 +170,8 @@ codex       = [ { grok = 1 }, { claude-code = 1 }, "default" ]
 
 - **順番、重み、固定。** 一行をグループ順に試し、グループ内では重みに応じて仕事を分けます。
   行末に `"default"` があればデフォルトの行に進み、省けばその行の組み合わせに固定されます。
+- **レビュー役は交代制、実績で決まる。** デフォルトの行では、指摘が本物だったレビュー役ほど多く選ばれます。
+  二巡目は、まだその作業を見ていない相手に回します。エージェント専用の行を書けば、その順番どおりになります。
 - **まずクォータを確認。** 仕事を渡す前に各エージェントのクォータを読み、ベンダーがモデル別に数える
   場合はモデルごとに確認します。残量なし、未ログイン、タイムアウト、空の応答なら次の候補に回します。
 - **必ず別ベンダー。** レビュー、再確認、ペア作業には、作業した側と異なるベンダーのモデルを使います。
@@ -198,6 +225,8 @@ curl -fsSL https://sno.ai/install/skills | sh
 **すでに Sno Station をお使いなら：** `sno setup` を実行すると、エージェントにスキルが入ります。
 あとからエージェントを追加したら、もう一度実行してください。
 
+**Windows をお使いなら：** Sno Station は WSL2 の中で動きます。コマンドは WSL2 に貼り付けてください。
+
 ### スキルをひとつだけ入れる
 
 下のプロンプトのコピーボタンを押して、エージェントのチャットに貼り付けてください。
@@ -207,25 +236,26 @@ curl -fsSL https://sno.ai/install/skills | sh
 Sno Station のプログラムと、ログイン済みのレビュアーが必要です。プロンプトがまずこの依存関係を確認します。
 
 ```text
-Install only the peer-review skill from https://github.com/sno-ai/agent-skills
-for this project, including its scripts and references.
-Check its dependencies and tell me what is missing before installing anything else.
+Install the peer-review skill for this project with this command:
+npx -y skills add sno-ai/agent-skills --skill peer-review -y
+Then check its dependencies and tell me what is missing before installing anything else.
 ```
 
 **`less-is-more`** は、エージェントに書くコードを減らさせ、不要な複雑さを取り除かせるスキルです。
 Sno Station なしでも動きます。
 
 ```text
-Install only the less-is-more skill from https://github.com/sno-ai/agent-skills
-for this project, including its scripts and references.
+Install the less-is-more skill for this project with this command:
+npx -y skills add sno-ai/agent-skills --skill less-is-more -y
 ```
 
 **`tag-team`** は、ひとつのタスクに二人のエージェントをつけます。一人が作り、もう一人がレビューし、指摘は
 二人の間で決着をつけます。Sno Station の Reach プログラムが必要で、プロンプトがまずその有無を確認します。
 
 ```text
-Install only the tag-team skill from https://github.com/sno-ai/agent-skills
-for this project. Check that `sno reach pair --help` works and tell me what is missing
+Install the tag-team skill for this project with this command:
+npx -y skills add sno-ai/agent-skills --skill tag-team -y
+Then check that `sno reach pair --help` works and tell me what is missing
 before installing anything else.
 ```
 
@@ -276,6 +306,9 @@ Sno Station も一緒に入れてください。Sno Station なしで動く 12 �
 - **指摘には、存在理由が要る。** どの指摘にも、実際のユーザーがどうやってそこに行き着くか、何が壊れるか、
   そして本気で反証を試みた結果が添えられます。レビュアーの言葉は削られも薄められもしません。誤検知の
   疑いがあるものは、隠さずにそうラベルを付けます。
+- **選び方が、だんだんうまくなる。** 直近 90 日間に誰の指摘が本物だったかを覚えていて、そのレビュアーに
+  多く仕事を回します。誰が何を見つけたかは、エージェントに peer-review のスコアを聞けばわかります。
+  ルーティング表に自分で順番を書いてあれば、その順番を守ります。
 - **足す前に削る。** まず、誰も必要としていないのに追加されたものを列挙し、「今すぐ直すべき」と
   「ついでに見つけた」を分けておくので、レビューが新しいコードの山に化けることはありません。
 - **ドキュメントにも使える。** 仕様書、計画書、移行マニフェストには構造化されたレポートが付きます。
@@ -706,3 +739,4 @@ Apache-2.0。隅から隅まで、オープンソースです。詳細は [LICEN
 | まずは小さな変更から貢献したい | [Good first issues](https://github.com/sno-ai/agent-skills/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) と [CONTRIBUTING.md](../../CONTRIBUTING.md) |
 
 [Sno Station](https://github.com/sno-ai/sno-station) では、ベンダーの異なるエージェントが記憶を共有し、メッセージを送り合い、互いの作業を引き継げます。
+[全スキルと一緒にインストールする](#sno-station-でスキルをまとめて入れる)

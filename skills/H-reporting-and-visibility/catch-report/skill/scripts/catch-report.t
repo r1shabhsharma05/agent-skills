@@ -117,7 +117,8 @@ cat >"$root/bin/claude" <<'SH'
 printf 'CALL %s\n' "$(printf '%s' "$*" | head -c 200 | tr '\n' ' ')" >>"$FAKE_ROOT/claude-calls"
 prompt="$(cat)"
 [[ -n "$prompt" ]] || { echo 'Error: Input must be provided either through stdin or as a prompt argument when using --print' >&2; exit 1; }
-printf '%s' "$prompt" >"$FAKE_ROOT/last-claude-prompt"
+# Several calls run at once; the rename keeps one whole prompt.
+printf '%s' "$prompt" >"$FAKE_ROOT/last-claude-prompt.$$" && mv -f "$FAKE_ROOT/last-claude-prompt.$$" "$FAKE_ROOT/last-claude-prompt"
 if [[ "$prompt" == *USER-POINTED* ]]; then echo PROMPTED; else echo SELF; fi
 SH
 cat >"$root/bin/codex" <<'SH'
@@ -496,6 +497,12 @@ ok 'brief: long quotes are cut with an ellipsis'
 status="$(FAKE_MODEL_FAIL=1 brun)"
 [[ "$(sed -n 3p "$root/out")" == '**A second model reviewing the work caught 5 problems that had to be fixed now.**' ]] && has 'The self-check could not be measured' || fail 'when the self-check cannot be measured the headline is the second brain alone and says so'
 ok 'brief: without a self-check number the headline is honest about it'
+
+# a fresh machine: no review ever ran and no conversation has a moment to read
+status="$(run brief --since 2026-09-20 --claude-dir "$root/none" --codex-dir "$root/none" --agent claude --stats "$root/never-written.jsonl" --findings "$root/findings.jsonl")"
+[[ "$status" == 0 ]] && has 'No review by a different model has been recorded on this machine yet' && has 'Nothing to measure yet' || fail 'a fresh machine is told nothing has been recorded yet'
+! grep -Eq 'could not be (read|measured)|was missing or failed' "$root/out" || fail 'a fresh machine is not told that something failed'
+ok 'brief: a fresh machine reads as empty, not as broken'
 
 # the period before: same-length window, dates relative to today
 rel() { date -u -d "$1 days ago" +%Y-%m-%dT%H:%M:%S+00:00 2>/dev/null || date -u -v-"$1"d +%Y-%m-%dT%H:%M:%S+00:00; }

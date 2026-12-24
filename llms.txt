@@ -11,7 +11,9 @@ workstation they run on: the shared memory, agent-to-agent messaging (Sno Reach)
 and the `sno` command the skills call.
 
 Review and takeover select from `claude-code`, `codex`, `agy`, `grok`, `hermes`, `opencode` using
-`${XDG_CONFIG_HOME:-~/.config}/sno/agent-harness-routing.toml`. Review requires another vendor. Takeover may stay on the same vendor.
+`${XDG_CONFIG_HOME:-~/.config}/sno/agent-harness-routing.toml`. Review requires another vendor. Takeover may stay on the same vendor. Under the default route, `peer-review`
+orders reviewers by whose earlier findings proved real, sends the next round to one that has not read the work,
+and moves to the next reviewer when one has no quota, fails or gives no verdict.
 
 ## Read first
 
@@ -22,8 +24,8 @@ Review and takeover select from `claude-code`, `codex`, `agy`, `grok`, `hermes`,
 
 ## Install
 
-- Install skills with `npx skills add sno-ai/agent-skills` or choose one with `npx skills add sno-ai/agent-skills --skill <name>`.
-- All skills: tell an agent "install sno.ai from GitHub: https://sno.ai/install/skills", or run `curl -fsSL https://sno.ai/install/skills | sh`, then `sno setup`
+- Install skills into the current project without questions: `npx -y skills add sno-ai/agent-skills -y`, or one with `npx -y skills add sno-ai/agent-skills --skill <name> -y`; add `-g` to install for every project. To choose from a list in a terminal: `npx skills add sno-ai/agent-skills`.
+- All skills: tell an agent "install sno.ai from GitHub: https://sno.ai/install/skills", or run `curl -fsSL https://sno.ai/install/skills | sh` (Linux, macOS, or WSL2 on Windows)
 - Claude Code plugin: `claude plugin marketplace add sno-ai/agent-skills`, then `claude plugin install sno-agent-skills@sno-ai`
 - Codex plugin: `codex plugin marketplace add sno-ai/agent-skills`, then `codex plugin add sno-agent-skills@sno-ai`
 - Only the skills that run without Sno Station: the `sno-agent-skills-standalone@sno-ai` plugin
