@@ -131,12 +131,12 @@ fi
 if (( since_given )); then
   [[ "$since_bytes" =~ ^[0-9]+$ ]] || {
     printf 'log-watch: --since-bytes takes a byte count\n' >&2; usage >&2; exit 64; }
-  since_bytes=$((10#$since_bytes))   # force base-10: "010" is byte 10, never octal 8
+  since_bytes=$((10#$since_bytes))
   start=(-c "+$(( since_bytes + 1 ))")
 fi
 [[ "$deadline" =~ ^[0-9]+$ ]] || {
   printf 'log-watch: --startup-deadline takes whole seconds, got: %s\n' "$deadline" >&2; exit 64; }
-deadline=$((10#$deadline))   # force base-10: "08" must be 8, never octal-invalid -> deadline off
+deadline=$((10#$deadline))
 [[ ${#ring_to[@]} -eq 0 || -n "$from_addr" ]] || from_addr="${ring_to[0]}"
 
 # Prerequisites (sno only when ringing); one message, checked before anything starts.
