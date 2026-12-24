@@ -327,6 +327,26 @@ for flag in --log --repo --pl --cos --journey --stall-min --tick-secs --from; do
     fi
 done
 
+# A leading zero is decimal, not octal: 010 arms the alarm at 10 ticks, and
+# 08 is eight, not a bash base error or a refused positive tick.
+sentinel_case=0
+for spec in "--stall-min 010 stall=0/10" "--stall-min 08 stall=0/8" "--stall-min 1 --tick-secs 08 stall=0/8"; do
+    sentinel_case=$((sentinel_case + 1))
+    mkdir -- "$test_dir/sentinel-$sentinel_case"
+    status=0
+    # shellcheck disable=SC2086
+    HOME="$test_dir/home" SNO_SCRATCH="$test_dir/sentinel-$sentinel_case" \
+        bash "$selftest_dir/../exec-sentinel.sh" --log "$test_dir/log" --repo "$test_dir" \
+        --pl a --cos b ${spec% *} >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 0 || -s "$test_dir/stderr" ]] ||
+        ! grep -q " ${spec##* }$" "$test_dir/stdout"; then
+        printf 'exec-sentinel.sh %s: expected exit 0, empty stderr and %s, got exit %s\n' \
+            "${spec% *}" "${spec##* }" "$status" >&2
+        cat -- "$test_dir/stdout" "$test_dir/stderr" >&2
+        exit 1
+    fi
+done
+
 for flag in --journey --repo --kind --session --label; do
     status=0
     HOME="$test_dir/home" bash "$callsign" claim "$flag" \
