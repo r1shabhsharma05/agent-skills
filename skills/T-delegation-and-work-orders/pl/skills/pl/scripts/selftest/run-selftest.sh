@@ -246,6 +246,46 @@ for flag in --journey --grace-mins --stall-mins --max-hours --gpus --tick-secs; 
     fi
 done
 
+# Leading zeros are decimal, not octal: --grace-mins 010 waits ten minutes
+# and 08 is eight instead of a base error. Same for the other numeric options.
+mkdir -p -- "$test_dir/gpu-repo"
+git -C "$test_dir/gpu-repo" init -q
+printf '#!/usr/bin/env bash\ncat "$GPU_WATCH_SAMPLE"\n' >"$test_dir/gpu-smi"
+chmod +x "$test_dir/gpu-smi"
+printf '0, 0, 1024\n' >"$test_dir/gpu-sample"
+gpu_tick() {
+    local want="$1"; shift
+    status=0
+    (cd "$test_dir/gpu-repo" && GPU_WATCH_SAMPLE="$test_dir/gpu-sample" \
+        GPU_WATCH_SMI="$test_dir/gpu-smi" SNO_SCRATCH="$test_dir/gpu-state" \
+        bash "$selftest_dir/../gpu-watch.sh" "$@") \
+        >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne "$want" || -s "$test_dir/stderr" ]]; then
+        printf 'gpu-watch.sh %s: expected exit %s and empty stderr, got exit %s\n' "$*" "$want" "$status" >&2
+        cat -- "$test_dir/stdout" "$test_dir/stderr" >&2
+        exit 1
+    fi
+}
+gpu_tick 0 --journey decimal --tick-secs 0480 --grace-mins 010 --stall-mins 01 --max-hours 08
+gpu_tick 0 --journey decimal --tick-secs 0480 --grace-mins 010 --stall-mins 01 --max-hours 08
+gpu_tick 4 --journey decimal --tick-secs 0480 --grace-mins 010 --stall-mins 01 --max-hours 08
+grep -Fq 'no GPU activity within 10min grace' "$test_dir/stdout" || {
+    printf 'gpu-watch.sh --grace-mins 010: expected a 10min grace\n' >&2; exit 1; }
+gpu_tick 0 --journey decimal8 --tick-secs 480 --grace-mins 08
+gpu_tick 4 --journey decimal8 --tick-secs 480 --grace-mins 08
+grep -Fq 'no GPU activity within 8min grace' "$test_dir/stdout" || {
+    printf 'gpu-watch.sh --grace-mins 08: expected an 8min grace\n' >&2; exit 1; }
+printf '0, 30, 1024\n' >"$test_dir/gpu-sample"
+gpu_tick 0 --journey stall --tick-secs 480 --stall-mins 010
+printf '0, 0, 1024\n' >"$test_dir/gpu-sample"
+gpu_tick 0 --journey stall --tick-secs 480 --stall-mins 010
+gpu_tick 3 --journey stall --tick-secs 480 --stall-mins 010
+printf '0, 30, 1024\n' >"$test_dir/gpu-sample"
+gpu_tick 0 --journey window --tick-secs 28800 --max-hours 010
+gpu_tick 0 --journey window --tick-secs 28800 --max-hours 010
+grep -Fq 'GPU-WATCH: healthy' "$test_dir/stdout" || {
+    printf 'gpu-watch.sh --max-hours 010: expected the window still open at 8h\n' >&2; exit 1; }
+
 for flag in --callsign --pid --checkout --runtime --session-file --stale-seconds; do
     status=0
     HOME="$test_dir/home" bash "$selftest_dir/../exec-state.sh" "$flag" \
