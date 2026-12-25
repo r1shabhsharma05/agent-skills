@@ -26,7 +26,7 @@ Run these in your project folder, or add `-g` to install for every project. `cos
 
 Some skills need Sno Station programs to run. For all skills and their programs, tell your agent `install sno.ai from GitHub: https://sno.ai/install/skills`.
 
-- [`peer-review`](skills/J-peer-review-and-audit/peer-review/) — An AI from another vendor reviews your change in a fresh session. Reviewers take turns, and the ones whose findings turn out real get picked more often.
+- [`peer-review`](skills/J-peer-review-and-audit/peer-review/) — An AI from another vendor reviews your change in a fresh session. Reviewers take turns, and the ones whose findings turn out real get picked more often. Works on its own; with Sno Station it checks quota first.
 - [`less-is-more`](skills/J-peer-review-and-audit/less-is-more/) — Keep the code that solves the problem and cut unnecessary complexity.
 - [`rotate-agent`](skills/S-communication-and-handoff/rotate-agent/) / [`handoff`](skills/S-communication-and-handoff/handoff/) — Pass the task and the exact commit to another agent before a usage limit stops the work.
 - [`think-deeper`](skills/T-delegation-and-work-orders/think-deeper/) — Check the assumptions behind your request and propose a more precise version for your approval.
@@ -234,12 +234,24 @@ Use the copy button on either prompt below, then paste it into your agent's chat
 Your agent finds and installs the skill; you do not need to download or copy files yourself.
 
 **`peer-review`** checks code, plans and documents with a reviewer from another model vendor.
-It needs Sno Station programs and a logged-in reviewer. The prompt checks those dependencies first.
+It works on its own on Linux: it needs `python3`, `jq` and one logged-in agent from another vendor.
+Sno Station adds the rest.
+
+| | The skill alone | With Sno Station |
+|---|---|---|
+| **Who can review** | Codex, Claude Code, Antigravity, Grok Build | Those four, plus OpenCode and Hermes Agent, in an order you can set |
+| **Quota** | Not read; it finds out by trying | Read first; an agent with none left is skipped |
+| **After the review** | You carry on yourself | Agents can hand the work over before a limit stops it, and run checks on a schedule |
+
+We ran both on the same file on December 24, 2026, when our Codex had used up its weekly limit. The skill
+alone called Codex anyway. With Sno Station, Codex was skipped and Antigravity did the review. Both
+reviews caught the worst bug: a cleanup line that could delete from the root folder.
 
 ```text
 Install the peer-review skill for this project with this command:
 npx -y skills add sno-ai/agent-skills --skill peer-review -y
-Then check its dependencies and tell me what is missing before installing anything else.
+Then check that an agent from another vendor is installed and logged in, and tell me what is missing
+before installing anything else.
 ```
 
 **`less-is-more`** helps your agent write less code and remove unnecessary complexity.
@@ -285,7 +297,7 @@ codex plugin add sno-agent-skills@sno-ai
 ```
 
 `sno-agent-skills` holds every skill; most of them call Sno Station programs, so install Sno Station too.
-For only the 12 skills that run without Sno Station, install `sno-agent-skills-standalone@sno-ai` instead.
+For only the 13 skills that run without Sno Station, install `sno-agent-skills-standalone@sno-ai` instead.
 
 ## Skill guides
 
@@ -462,7 +474,8 @@ not start.
   run that has written nothing for 15 minutes is killed and started once more.
 
 *Use it when:* your Claude quota runs out halfway through the coding, or you want Codex to
-write what Claude planned. On the Claude Code side it needs Sno Station's `heartbeat`.
+write what Claude planned. It runs without Sno Station too; the progress
+reports while it works come from Sno Station's `heartbeat`.
 
 #### [shellscript-coder](skills/M-build-and-rollout/shellscript-coder/), [ts-coder](skills/M-build-and-rollout/ts-coder/), [python-coder](skills/M-build-and-rollout/python-coder/), [rust-coder](skills/M-build-and-rollout/rust-coder/) — code that fits the repo it lands in
 

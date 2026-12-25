@@ -2,6 +2,68 @@
 
 One section per release, headed by its version. `scripts/release.sh` puts that section at the top of the release page, where every line break shows, so keep each paragraph on one line.
 
+## 1.7.1
+
+### Self Learning learns from your Grok sessions again
+
+Before Self Learning looks for lessons, it asks the agent that ran a session how that session went. Grok mostly answered that it was about to do it, and stopped there, so most Grok sessions got no result. Now they get one.
+
+- **Grok can only read files while it does this.** It no longer gets the services connected to your Grok account, such as mail or a drive.
+- **Special spaces no longer cost a session its result.** macOS puts a special space in times like "3:00 PM". Claude quoted it with a normal one, and the quote was refused as not in the session.
+- **The log says why.** When a session gets no result, the line in the run's log on your machine now gives the reason.
+
+### Fixed in `sno` 1.8.1
+
+If you accepted a Self Learning lesson that changes a skill, that skill now gets updates and keeps your lesson. 1.6.0 listed this as not fixed yet. Run `sno update` to get it.
+
+## 1.7.0
+
+### `peer-review` works with nothing else from us installed
+
+If you installed only the skill, your first review stopped with "no review runs": it needed Sno Station to pick a reviewer. Now it finds the other agents on your machine and asks one of them, never one from the vendor that wrote the code.
+
+- **What it needs:** Linux, `python3`, `jq`, and Codex, Claude Code, Antigravity or Grok Build logged in.
+- **What Sno Station adds:** it reads quota before it asks. We tried both on the same file on a day our Codex had used up its week. The skill alone called Codex anyway; with Sno Station, Codex was skipped and Antigravity did the review. Both caught the worst bug, a cleanup line that could delete from the root folder.
+- **It is in the standalone plugin now,** which holds 13 skills. The plugin's page says what leaves your machine: the files you ask to have reviewed go to the reviewer's model, under your own login.
+
+### `think-deeper` helps when you don't know the field
+
+You can't ask the right follow-up about something you have never done. `think-deeper` now drafts the plain answer without showing it, then puts an insider's questions to that draft: what is this for, what happens the day after, who has to accept it, is it even required. It looks each one up, and has other models read the draft. You see what changed and a better question, and nothing more happens until you approve it.
+
+### Also fixed
+
+- A scheduled Self Learning run that fails now tells you, instead of leaving it in a log.
+
+## 1.6.0
+
+### We used every skill the way a new user would, and fixed what broke
+
+We installed the skills on clean machines, gave them ordinary requests in Claude Code and Codex, and looked at what the agent did. That turned up more than 70 bugs. The ones you are most likely to have met:
+
+- **"Review my change and fix it" could delete your change.** The reviewer called a new feature over-built, and the agent removed it. With the old version that happened in 2 of 6 test runs with Claude Code and 3 of 3 with Codex. With this one it happened in none of 13.
+- **The coding skills now load by themselves.** Ask Claude Code for a small Python, TypeScript, Rust or shell change and it used to start typing without the matching skill, in 24 of 24 test requests. Now it loads the skill first, in 48 of 48. `test-writer` had the same problem and the same fix.
+- **Self Learning gets through a busy night.** With many new sessions the nightly run ran out of memory and saved nothing. It now uses far less, sends large uploads in parts, sends a session once, and saves each result as it goes. The lookup on your first message no longer reads the whole usage record.
+- **Starting your first project lead works.** `pl` failed on a machine that had never run one, in folders with capitals, spaces or non-English letters, and at Codex's folder trust question.
+
+### Also fixed
+
+- `peer-review` no longer counts a failed review against the limit, mixes up two projects that have a file with the same name, or refuses to run after another account on the machine has used it.
+- `catch-report` counts reviews in the right time window outside UTC, under the reviewer who answered, and leaves out the ones nobody answered.
+- `handoff`, `rotate-agent` and `tag-team` notice an agent stuck at its first-run question, hear a Codex agent that answers by mail, and can start OpenCode and Hermes receivers.
+- `join-talk` works in folders with Chinese names, names that start with a digit, and names over 32 characters.
+- `pl` and `cos` no longer report a working agent as idle, stalled or unknown, and show the right ages for cards outside UTC.
+- `medic` and `codex-coder` find your skills when `CLAUDE_CONFIG_DIR` or `CODEX_HOME` points somewhere else.
+- `codex-coder` and `deliver` run without Sno Station, and `codex-coder` no longer starts a second Codex to do the work.
+- `sno-cli` shows the command that really starts a memory cleanup. It needs `sno` 1.8.0 or newer.
+
+### Not fixed yet
+
+If you accepted a Self Learning lesson that changes a skill, `sno update` keeps your version of that skill and does not update it.
+
+### Thank you
+
+[r1shabhsharma05](https://github.com/r1shabhsharma05) fixed two of these: `log-watch.sh` reading numbers with a leading zero wrong, and `handoff` accepting a folder as its progress record. Want to be in the next one? Start with a [good first issue](https://github.com/sno-ai/agent-skills/issues?q=is%3Aopen+label%3A%22good+first+issue%22).
+
 ## 1.5.0
 
 ### Peer review now chooses its own reviewers, and learns who to ask
