@@ -53,11 +53,14 @@ done
   echo "usage: --log <path> --repo <worktree> --pl <addr> --cos <addr>" >&2; exit 64; }
 [ -n "$FROM" ] || FROM="$PL"   # the PL runs this watch, so its mailbox is the one here
 
-[[ "$STALL_MIN" =~ ^[0-9]+$ && "$TICK" =~ ^[0-9]+$ ]] || { printf 'stall-min and tick-secs must be nonnegative integers; tick-secs must be positive\n' >&2; exit 64; }
-# Read them as decimal: bash arithmetic would take a leading zero as octal, so
-# 010 would arm the alarm at 8 minutes and 08 would stop with a base error.
-STALL_MIN=$((10#$STALL_MIN)); TICK=$((10#$TICK))
-[[ "$TICK" -gt 0 ]] || { printf 'stall-min and tick-secs must be nonnegative integers; tick-secs must be positive\n' >&2; exit 64; }
+invalid_interval() {
+  printf 'stall-min and tick-secs must be nonnegative integers; tick-secs must be positive\n' >&2
+  exit 64
+}
+[[ "$STALL_MIN" =~ ^[0-9]+$ && "$TICK" =~ ^[0-9]+$ ]] || invalid_interval
+STALL_MIN=$((10#$STALL_MIN))
+TICK=$((10#$TICK))
+[[ "$TICK" -gt 0 ]] || invalid_interval
 TICKS_TO_STALL=$(( (STALL_MIN * 60 + TICK - 1) / TICK ))
 [[ "$TICKS_TO_STALL" -gt 0 ]] || TICKS_TO_STALL=1
 SCRATCH="${SNO_SCRATCH:-${TMPDIR:-/tmp}}"
@@ -73,8 +76,6 @@ if [[ -f "$STATE" ]]; then
   for value in "$prev_log" "$prev_commits" "$stall" "$alerts"; do
     [[ "$value" =~ ^[0-9]+$ ]] || { printf 'invalid sentinel state: %s\n' "$STATE" >&2; exit 2; }
   done
-  prev_log=$((10#$prev_log)); prev_commits=$((10#$prev_commits))
-  stall=$((10#$stall)); alerts=$((10#$alerts))
 else
   tmp=$(mktemp "$STATE.XXXXXX")
   printf '%s %s 0 0\n' "$logsz" "$commits" > "$tmp"

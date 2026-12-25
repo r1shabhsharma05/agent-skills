@@ -149,34 +149,15 @@ for flag in --log --repo --pl --cos --work --stall-min --tick-secs --from; do
         sentinel_failed=1
     fi
 done
+
+status=0
+PATH="$tmp:$PATH" SNO_SCRATCH="$tmp/scratch" "$BASH" "$sentinel" \
+    --log "$tmp/never.log" --repo "$tmp" --pl a --cos b --stall-min 010 --tick-secs 08 \
+    >"$tmp/stdout" 2>"$tmp/stderr" || status=$?
+if [[ $status != 0 || -s "$tmp/stderr" ]] || ! grep -q 'stall=0/75$' "$tmp/stdout"; then
+    printf 'exec-sentinel: expected decimal intervals (stall=0/75), got exit %s\n' "$status" >&2
+    cat -- "$tmp/stdout" "$tmp/stderr" >&2
+    exit 1
+fi
 ((sentinel_failed == 0)) || exit 1
 printf 'exec-sentinel: missing-value checks pass\n'
-
-# A leading zero is decimal, not octal: 010 arms the alarm at 10 ticks, and
-# 08 is eight, not a bash base error or a refused positive tick. The first
-# tick only writes its state file; sno is stubbed because it is only rung
-# on a stall, which these runs never reach.
-mkdir -- "$tmp/sentinel-bin"
-for tool in git sha256sum timeout stat date mktemp mv mkdir; do
-    ln -s -- "$(command -v "$tool")" "$tmp/sentinel-bin/$tool"
-done
-printf '#!/bin/sh\nexit 0\n' > "$tmp/sentinel-bin/sno"
-chmod +x "$tmp/sentinel-bin/sno"
-sentinel_case=0
-for spec in "--stall-min 010 stall=0/10" "--stall-min 08 stall=0/8" "--stall-min 1 --tick-secs 08 stall=0/8"; do
-    sentinel_case=$((sentinel_case + 1))
-    mkdir -- "$tmp/sentinel-$sentinel_case"
-    status=0
-    # shellcheck disable=SC2086
-    SNO_SCRATCH="$tmp/sentinel-$sentinel_case" PATH="$tmp/sentinel-bin" "$BASH" "$sentinel" \
-        --log "$tmp/log" --repo "$tmp" --pl a --cos b ${spec% *} \
-        >"$tmp/stdout" 2>"$tmp/stderr" || status=$?
-    if [[ $status != 0 || -s "$tmp/stderr" ]] ||
-        ! grep -q " ${spec##* }$" "$tmp/stdout"; then
-        printf 'exec-sentinel %s: unexpected result (exit %s)\nstdout: %s\nstderr: %s\n' \
-            "${spec% *}" "$status" "$(<"$tmp/stdout")" "$(<"$tmp/stderr")" >&2
-        sentinel_failed=1
-    fi
-done
-((sentinel_failed == 0)) || exit 1
-printf 'exec-sentinel: decimal leading-zero checks pass\n'
