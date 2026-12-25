@@ -36,16 +36,13 @@ done
 for value in "$GRACE_MINS" "$STALL_MINS" "$MAX_HOURS" "$TICK" "$ACTIVE_PCT"; do
   [[ "$value" =~ ^[0-9]+$ ]] || die "numeric arguments only"
 done
-# Leading zeros are decimal here, not octal: 010 means ten, 08 means eight.
-GRACE_MINS=$((10#$GRACE_MINS)); STALL_MINS=$((10#$STALL_MINS))
-MAX_HOURS=$((10#$MAX_HOURS)); TICK=$((10#$TICK)); ACTIVE_PCT=$((10#$ACTIVE_PCT))
+GRACE_MINS=$((10#$GRACE_MINS)); STALL_MINS=$((10#$STALL_MINS)); MAX_HOURS=$((10#$MAX_HOURS))
+TICK=$((10#$TICK)); ACTIVE_PCT=$((10#$ACTIVE_PCT))
 [[ "$TICK" -gt 0 ]] || die 'tick-secs must be positive'
 command -v "$SMI" >/dev/null || die "nvidia-smi not available"
 command -v jq >/dev/null || die "jq not available"
 GRACE_SECS="${GPU_WATCH_GRACE_SECS:-$((GRACE_MINS*60))}"
 STALL_SECS="${GPU_WATCH_STALL_SECS:-$((STALL_MINS*60))}"
-if [[ "$GRACE_SECS" =~ ^[0-9]+$ ]]; then GRACE_SECS=$((10#$GRACE_SECS)); fi
-if [[ "$STALL_SECS" =~ ^[0-9]+$ ]]; then STALL_SECS=$((10#$STALL_SECS)); fi
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null || printf '.')
 LOGDIR="$ROOT/ai-doc/ACTIVE/PL"
 LOGFILE="$LOGDIR/gpu-watch.jsonl"
