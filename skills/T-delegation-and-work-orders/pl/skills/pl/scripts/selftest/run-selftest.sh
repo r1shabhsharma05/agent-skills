@@ -277,6 +277,24 @@ for flag in --callsign --pid --checkout --runtime --session-file --stale-seconds
     fi
 done
 
+# A leading zero is decimal: --stale-seconds 090 means 90, so a session file
+# touched just now is reasoning, with nothing on stderr.
+printf '%s\n' '{"type":"event_msg","payload":{"type":"user_message"}}' >"$test_dir/session.jsonl"
+sleep 30 &
+sleeper=$!
+touch -- "$test_dir/session.jsonl"
+status=0
+HOME="$test_dir/home" bash "$selftest_dir/../exec-state.sh" --pid "$sleeper" \
+    --runtime codex --session-file "$test_dir/session.jsonl" --stale-seconds 090 \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+kill "$sleeper" 2>/dev/null || true
+if [[ "$status" -ne 0 || -s "$test_dir/stderr" ]] ||
+    ! grep -Fxq 'state=reasoning' "$test_dir/stdout"; then
+    printf 'exec-state.sh --stale-seconds 090: expected exit 0, state=reasoning and empty stderr, got exit %s\n' "$status" >&2
+    cat -- "$test_dir/stdout" "$test_dir/stderr" >&2
+    exit 1
+fi
+
 for mode in '' --check; do
     for flag in --repo --config-dir; do
         status=0

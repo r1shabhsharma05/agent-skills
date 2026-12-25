@@ -167,6 +167,7 @@ if ((${#missing[@]} > 0)); then
 fi
 [[ "$stale_seconds" =~ ^[0-9]+$ ]] ||
     { printf 'exec-state: --stale-seconds must be a whole number\n' >&2; exit 64; }
+stale_seconds=$((10#$stale_seconds))
 
 state='' detail='' argv='' pane='' turn=''
 
