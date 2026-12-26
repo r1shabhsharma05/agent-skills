@@ -99,6 +99,18 @@ if [[ "$status" -ne 64 || $(<"$test_dir/stderr") != 'attempt-gate: unknown subco
     exit 1
 fi
 
+mkdir -- "$test_dir/attempt-scan"
+printf 'attempt: fix-x #08\n' >"$test_dir/attempt-scan/card.md"
+status=0
+bash "$attempt_gate" check --slug fix-x --scan "$test_dir/attempt-scan" \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+if [[ "$status" -ne 3 ]] || ! grep -Fxq 'REFUSED attempts=8 slug=fix-x' "$test_dir/stdout" ||
+    grep -q 'value too great for base' "$test_dir/stderr"; then
+    printf 'attempt-gate.sh #08: expected REFUSED attempts=8 exit 3 with no bash base error, got exit %s\n' "$status" >&2
+    cat -- "$test_dir/stdout" "$test_dir/stderr" >&2
+    exit 1
+fi
+
 log_watch="$selftest_dir/../log-watch.sh"
 bash "$log_watch" --help >"$test_dir/log-watch-help"
 for flag in --log --ring --from --journey --startup-deadline --since-bytes; do
