@@ -79,12 +79,18 @@ in_fence() { # $1 = repo-relative path
   return 1
 }
 
-files=()
 if [ "$worktree" = 1 ]; then
+  files=()
   # -z: paths arrive unquoted, and a rename/copy entry is followed by a second
   # NUL field with the original path. Both sides are checked: reading the
   # "old -> new" text as one path let a rename out of the fence PASS whenever
   # the old path was inside it.
+  # Status goes to a temp file first, not process substitution: a failed git
+  # (e.g. --repo is not a repository) would otherwise read as an empty list
+  # and PASS; writing the file first lets set -e stop on git's exit code.
+  status_file="$(mktemp)"
+  trap 'rm -f -- "$status_file"' EXIT
+  git -C "$repo" -c core.quotePath=false status --porcelain -z -uall > "$status_file"
   while IFS= read -r -d '' entry; do
     files+=("${entry:3}")
     case "${entry:0:2}" in
@@ -92,7 +98,7 @@ if [ "$worktree" = 1 ]; then
         IFS= read -r -d '' orig || break
         files+=("$orig") ;;
     esac
-  done < <(git -C "$repo" -c core.quotePath=false status --porcelain -z -uall)
+  done < "$status_file"
   label="worktree (report-only; other sessions' files may be listed)"
 else
   git -C "$repo" rev-parse --verify --quiet "${commit}^{commit}" >/dev/null || {
@@ -107,16 +113,21 @@ else
   # --root: root commits enumerate their files (else empty list = false PASS)
   # core.quotePath=false: a non-ASCII name would otherwise arrive quoted and match nothing
   # --no-renames: a rename INTO the fence must surface the out-of-fence source
-  while IFS= read -r f; do
-    [ -n "$f" ] && files+=("$f")
-  done < <(git -C "$repo" -c core.quotePath=false diff-tree --root --no-renames --no-commit-id --name-only -r "$commit")
+  files="$(git -C "$repo" -c core.quotePath=false diff-tree --root --no-renames --no-commit-id --name-only -r "$commit")"
   label="commit $commit"
 fi
 
 violations=()
-for f in ${files[@]+"${files[@]}"}; do
-  in_fence "$f" || violations+=("$f")
-done
+if [ "$worktree" = 1 ]; then
+  for f in ${files[@]+"${files[@]}"}; do
+    in_fence "$f" || violations+=("$f")
+  done
+else
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    in_fence "$f" || violations+=("$f")
+  done <<< "$files"
+fi
 
 if [ "${#violations[@]}" -eq 0 ]; then
   echo "PASS: all paths in $label are inside the fence"
