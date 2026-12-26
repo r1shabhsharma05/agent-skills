@@ -212,6 +212,16 @@ if ! bash "$selftest_dir/../fence-check.sh" --repo "$fence_repo" --commit HEAD -
     exit 1
 fi
 
+git -C "$fence_repo" mv docs/résumé.md evil.md
+status=0
+bash "$selftest_dir/../fence-check.sh" --repo "$fence_repo" --worktree --fence "$test_dir/docs.fence" \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+if [[ "$status" -ne 3 ]] || ! grep -Fxq '  evil.md' "$test_dir/stdout"; then
+    printf 'fence-check.sh --worktree: a rename out of the fence was not reported, got exit %s\n' "$status" >&2
+    cat -- "$test_dir/stdout" "$test_dir/stderr" >&2
+    exit 1
+fi
+
 status=0
 PATH="$test_dir/bin" "$BASH" "$selftest_dir/../docker-env-doctor.sh" \
     >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
