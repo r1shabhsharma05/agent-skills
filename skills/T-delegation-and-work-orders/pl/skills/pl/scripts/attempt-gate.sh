@@ -23,6 +23,7 @@
 #            REFUSED attempts=<N> slug=<slug> (exit 3 — the third attempt is forbidden;
 #                                              matched tag lines are on stderr)
 # exit 0 = allowed / counted · 3 = refused · 64 = bad usage · 65 = a scan path missing
+# or unscannable (a partial scan is refused, never counted as zero attempts)
 set -Eeuo pipefail
 
 usage() {
@@ -59,13 +60,27 @@ for p in "${scans[@]}"; do
     printf 'attempt-gate: scan path does not exist: %s — a zero from a missing path looks like a zero from no matches, so this is refused, not counted\n' "$p" >&2
     exit 65
   }
+  [[ -f "$p" || -d "$p" ]] || {
+    printf 'attempt-gate: scan path is neither a file nor a directory: %s — it cannot be scanned, so this is refused, not counted\n' "$p" >&2
+    exit 65
+  }
 done
 
-# All tag lines for this slug, from every scan path. grep -r covers files and
-# directories alike; -F on the slug would lose the "#N" pattern, so the slug is
-# escaped into the regex instead.
+# All tag lines for this slug, from every scan path. grep -R covers files and
+# directories alike and follows symlinks found while recursing — grep -r
+# silently skips a symlinked inbox directory, so its recorded attempts read
+# as zero and the third attempt is allowed. -a keeps a card carrying a NUL
+# byte visible instead of skipped as binary. -F on the slug would lose the
+# "#N" pattern, so the slug is escaped into the regex instead. A grep error
+# (an unreadable card) is exit 65, never a silent zero: a
+# partial scan must not read as no attempts, the same rule as a missing path.
 esc=$(printf '%s' "$slug" | sed -e 's/[][\.*^$+?(){}|]/\\&/g')
-matches=$(grep -rIhoE "attempt: ${esc} #[0-9]+" -- "${scans[@]}" 2>/dev/null || true)
+grep_rc=0
+matches=$(grep -RahoE "attempt: ${esc} #[0-9]+" -- "${scans[@]}") || grep_rc=$?
+if (( grep_rc > 1 )); then
+  printf 'attempt-gate: the scan did not finish (grep exit %s) — refusing to count a partial scan as zero attempts\n' "$grep_rc" >&2
+  exit 65
+fi
 
 highest=0
 if [[ -n "$matches" ]]; then

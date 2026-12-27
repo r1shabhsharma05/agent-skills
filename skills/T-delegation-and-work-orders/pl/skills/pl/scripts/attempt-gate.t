@@ -125,6 +125,42 @@ expect_out 'slug suffix prints attempts=0' 'attempts=0'
 # Missing scan path is exit 65, never a silent zero (a missing path must not read as zero attempts).
 run 65 'missing scan path exits 65' -- count --slug fix-x --scan "$tmp/does-not-exist"
 
+# A symlinked inbox directory inside the scan tree still holds the recorded
+# attempts: grep -r silently skips it, so the count read as zero and the
+# third attempt was allowed. The scan must follow the link.
+mkdir -p "$tmp/linked-real" "$tmp/linked-parent"
+printf 'attempt: linked-slug #1 — success check: true\nattempt: linked-slug #2 — success check: true\n' \
+    >"$tmp/linked-real/card"
+ln -s "$tmp/linked-real" "$tmp/linked-parent/inbox"
+run 0 'symlinked inbox count succeeds' -- count --slug linked-slug --scan "$tmp/linked-parent"
+expect_out 'symlinked inbox prints attempts=2' 'attempts=2'
+run 3 'symlinked inbox refuses the third attempt' -- check --slug linked-slug --scan "$tmp/linked-parent"
+expect_out 'symlinked inbox prints refusal' 'REFUSED attempts=2 slug=linked-slug'
+
+# A card carrying a NUL byte (an attachment, a stray binary paste) is still a
+# card: skipping it as "binary" hides its tag the same way.
+mkdir -p "$tmp/binary-card"
+printf 'attempt: binary-slug #1 — success check: true\n\000attempt: binary-slug #2 — success check: true\n' \
+    >"$tmp/binary-card/card"
+run 3 'binary card refuses the third attempt' -- check --slug binary-slug --scan "$tmp/binary-card"
+expect_out 'binary card prints refusal' 'REFUSED attempts=2 slug=binary-slug'
+
+# A scan path that is neither a file nor a directory (a FIFO) cannot be
+# scanned; reading it would block forever, so it is refused like a missing path.
+mkfifo "$tmp/scan-fifo"
+run 65 'FIFO scan path exits 65' -- count --slug fix-x --scan "$tmp/scan-fifo"
+
+# An unreadable card must not read as zero attempts either: the partial scan
+# is refused (exit 65), never counted. Root reads through chmod 000, so this
+# case only runs unprivileged.
+if [[ "$(id -u)" -ne 0 ]]; then
+    mkdir -p "$tmp/unreadable"
+    printf 'attempt: locked-slug #2 — success check: true\n' >"$tmp/unreadable/card"
+    chmod 000 "$tmp/unreadable/card"
+    run 65 'unreadable card exits 65, never a silent zero' -- check --slug locked-slug --scan "$tmp/unreadable"
+    chmod 644 "$tmp/unreadable/card"
+fi
+
 # Usage errors are loud.
 run 64 'missing --slug exits 64' -- check --scan "$maildir"
 run 64 'missing --scan exits 64' -- check --slug fix-x
