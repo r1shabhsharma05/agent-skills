@@ -484,6 +484,24 @@ if [[ "$(uname -s)" == Linux ]]; then
     fi
 fi
 
+# A directory or FIFO as --events must be refused at arm time, not at expiry.
+if [[ "$(uname -s)" == Linux ]]; then
+    mkdir -p -- "$test_dir/events-dir"
+    mkfifo -- "$test_dir/events.fifo"
+    for bad_events in "$test_dir/events-dir" "$test_dir/events.fifo"; do
+        status=0
+        HOME="$test_dir/home" timeout 5 bash "$selftest_dir/../executor-wall.sh" --spawn-id events-check \
+            --term-after 1 --kill-after 2 --events "$bad_events" \
+            >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+        if [[ "$status" -ne 2 ]] ||
+            ! cmp -s - "$test_dir/stderr" <<< 'executor-wall: --events must be a writable regular file'; then
+            printf 'executor-wall.sh --events %s: expected exit 2 regular-file error, got exit %s\n' "$bad_events" "$status" >&2
+            cat -- "$test_dir/stderr" >&2
+            exit 1
+        fi
+    done
+fi
+
 for flag in --repo; do
     status=0
     HOME="$test_dir/home" bash "$selftest_dir/../roster.sh" "$flag" \
