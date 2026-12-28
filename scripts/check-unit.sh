@@ -91,10 +91,12 @@ payload_parts() {
 }
 
 # scan_personal <dir> -> prints file:line:match for every hit; returns 1 if any.
+# -a: without it grep calls a file with a NUL byte binary, prints "binary file
+# matches" to stderr instead of the match, and the pattern sails through.
 scan_personal() {
   local dir="$1" pat hits=0 out
   for pat in "${PERSONAL_PATTERNS[@]}"; do
-    out="$(grep -rnoE -- "$pat" "$dir" 2>/dev/null | sed "s|^$dir/||" || true)"
+    out="$(grep -rnoaE -- "$pat" "$dir" 2>/dev/null | sed "s|^$dir/||" || true)"
     if [[ -n "$out" ]]; then printf '%s\n' "$out"; hits=1; fi
   done
   [[ "$hits" -eq 0 ]]
