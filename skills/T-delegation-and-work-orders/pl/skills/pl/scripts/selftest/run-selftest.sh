@@ -427,6 +427,45 @@ if [[ "$status" -ne 0 || -s "$test_dir/stderr" ]] ||
     exit 1
 fi
 
+# A note with bytes that are not valid UTF-8 must not brick the journey:
+# record drops the bad bytes (valid UTF-8 survives) and verdict still reads.
+HOME="$test_dir/home" bash "$selftest_dir/../convergence-watch.sh" record \
+    --journey badnote --remaining 5 --note "$(printf 'caf\xe9 caf\xc3\xa9')" >/dev/null
+HOME="$test_dir/home" bash "$selftest_dir/../convergence-watch.sh" record \
+    --journey badnote --remaining 3 >/dev/null
+status=0
+HOME="$test_dir/home" bash "$selftest_dir/../convergence-watch.sh" verdict --journey badnote \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+if [[ "$status" -ne 0 || -s "$test_dir/stderr" ]] ||
+    ! cmp -s - "$test_dir/stdout" <<< "CONVERGING (5 -> 3)" ||
+    ! python3 -c 'import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; assert rows[0]["note"]=="caf caf\u00e9", rows' \
+        "$state_dir/badnote.jsonl"; then
+    printf 'Expected verdict after invalid-UTF-8 note, got exit %s\n' "$status" >&2
+    cat "$test_dir/stdout" "$test_dir/stderr" >&2
+    exit 1
+fi
+# A state file already carrying a raw invalid byte (written before the fix)
+# must still yield a verdict instead of a decode traceback.
+printf '{"remaining":4,"class":"closure","note":"caf\xe9"}\n{"remaining":2,"class":"closure"}\n' \
+    >"$state_dir/legacy.jsonl"
+status=0
+HOME="$test_dir/home" bash "$selftest_dir/../convergence-watch.sh" verdict --journey legacy \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+if [[ "$status" -ne 0 || -s "$test_dir/stderr" ]] ||
+    ! cmp -s - "$test_dir/stdout" <<< "CONVERGING (4 -> 2)"; then
+    printf 'Expected verdict despite legacy invalid byte, got exit %s\n' "$status" >&2
+    cat "$test_dir/stdout" "$test_dir/stderr" >&2
+    exit 1
+fi
+# Same class in callsign.sh: an invalid-UTF-8 label must leave a decodable ledger.
+HOME="$test_dir/home" bash "$selftest_dir/../callsign.sh" claim --journey j-bad \
+    --repo "$test_dir" --kind executor --label "$(printf 'caf\xe9')" >/dev/null
+if ! python3 -c 'import json,sys; [json.loads(l) for l in open(sys.argv[1])]' \
+    "$test_dir/home/.local/state/agent-callsigns.jsonl"; then
+    printf 'Expected decodable callsign ledger after invalid-UTF-8 label\n' >&2
+    exit 1
+fi
+
 for flag in --log --repo --pl --cos --journey --stall-min --tick-secs --from; do
     status=0
     HOME="$test_dir/home" bash "$selftest_dir/../exec-sentinel.sh" "$flag" \

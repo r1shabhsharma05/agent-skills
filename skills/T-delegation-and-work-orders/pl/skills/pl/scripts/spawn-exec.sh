@@ -187,8 +187,9 @@ m_evid="${m_evid:-unspecified}"; m_owner="${m_owner:-unspecified}"
 case "$budget_h" in ''|*[!0-9.]*|.|*.*.*) echo "spawn-exec: --budget-h must be a positive number" >&2; exit 2 ;; esac
 
 # JSON-ledger fields are written by naive printf — strip anything that could
-# break a JSON string or forge records (quotes, backslashes, control bytes).
-sane() { printf '%s' "${1:-}" | tr '[:cntrl:]' ' ' | tr -d '\\"'; }
+# break a JSON string or forge records (quotes, backslashes, control bytes,
+# invalid UTF-8 — iconv -c drops it; one raw byte makes the ledger undecodable).
+sane() { printf '%s' "${1:-}" | { iconv -f UTF-8 -t UTF-8 -c 2>/dev/null || true; } | tr '[:cntrl:]' ' ' | tr -d '\\"'; }
 journey="$(sane "$journey")"; kind="$(sane "$kind")"; resume="$(sane "$resume")"
 runtime="$(sane "$runtime")"; addr="$(sane "$addr")"
 callsign="$(sane "$callsign")"; repo="$(sane "$repo")"; log="$(sane "$log")"
