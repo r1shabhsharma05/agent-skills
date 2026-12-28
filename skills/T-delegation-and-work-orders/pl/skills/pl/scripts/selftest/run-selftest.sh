@@ -389,6 +389,25 @@ for flag in --journey --remaining --note --class --cycle; do
     fi
 done
 
+# A count past signed 64-bit wraps in Bash arithmetic: 2^64 recorded as
+# remaining 0 and the verdict read CLOSED. Both numeric options refuse it
+# and record nothing.
+for flag_args in '--remaining 18446744073709551616' '--remaining 5 --cycle 18446744073709551617'; do
+    flag=${flag_args%% *}
+    [[ $flag_args == *--cycle* ]] && flag=--cycle
+    status=0
+    # shellcheck disable=SC2086  # the two fixed cases above, split on purpose
+    HOME="$test_dir/home" bash "$selftest_dir/../convergence-watch.sh" record --journey too-large $flag_args \
+        >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 64 || -s "$test_dir/stdout" ]] ||
+        ! cmp -s - "$test_dir/stderr" <<< "convergence-watch: $flag is too large" ||
+        [[ -e "$test_dir/home/.local/state/convergence/too-large.jsonl" ]]; then
+        printf 'convergence-watch.sh record %s: expected exit 64, empty stdout, only the too-large error on stderr and no recorded sample, got exit %s\n' "$flag_args" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+done
+
 state_dir=$test_dir/home/.local/state/convergence
 mkdir -p "$state_dir"
 cat >"$state_dir/mixed.jsonl" <<'JSON'
