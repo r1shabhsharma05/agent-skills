@@ -465,6 +465,70 @@ if ! python3 -c 'import json,sys; [json.loads(l) for l in open(sys.argv[1])]' \
     printf 'Expected decodable callsign ledger after invalid-UTF-8 label\n' >&2
     exit 1
 fi
+# spawn-exec.sh: a repo/log path carrying invalid UTF-8 must reach cd, tmux -c
+# and the log files byte for byte; only the ledger record drops the bad bytes.
+bad_dir="$test_dir/$(printf 'caf\xe9')"
+mkdir -p -- "$bad_dir/repo" "$test_dir/stub-bin"
+printf 'do the thing\n' >"$test_dir/dispatch.md"
+printf 'repo\tlane\taddr\tx\tx\tcos\tstate\nrepo\tmain\tpl.test@host\tx\tx\t-\tACTIVE\n' \
+    >"$test_dir/registry.tsv"
+for stub in codex sno systemd-run cos-claim; do
+    printf '#!/usr/bin/env bash\nexit 0\n' >"$test_dir/stub-bin/$stub"
+done
+cat >"$test_dir/stub-bin/systemctl" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in *ControlGroup*) printf '/user.slice/spawn-test.scope\n' ;; esac
+exit 0
+STUB
+cat >"$test_dir/stub-bin/tmux" <<'STUB'
+#!/usr/bin/env bash
+case "$1" in
+    has-session) [[ -f "$SPAWN_TEST_TMUX_CWD.session" ]] ;;
+    new-session)
+        printf '%s' "$6" >"$SPAWN_TEST_TMUX_CWD"
+        touch "$SPAWN_TEST_TMUX_CWD.session"
+        spawn_id="$(sed -n 's/^startup_spawn_id=//p' "$SPAWN_TEST_LOG.runner")"
+        jq -nc --arg sid "$spawn_id" \
+            '{spawn_id:$sid,state:"registered",reason:""}' >"$SPAWN_TEST_LOG.startup"
+        mkdir -p -- "$SNO_REACH_ROOT/$SPAWN_TEST_ADDR"
+        jq -nc --arg a "$SPAWN_TEST_ADDR" \
+            '{address:$a,channel:"tmux",identity:{kind:"tmux-pane",value:"%1"}}' \
+            >"$SNO_REACH_ROOT/$SPAWN_TEST_ADDR/reachable.json"
+        ;;
+    list-panes)
+        case "$*" in *pane_pid*) printf '4242\n' ;; *) printf '%%1\n' ;; esac ;;
+    *) exit 0 ;;
+esac
+STUB
+chmod +x "$test_dir/stub-bin"/*
+status=0
+HOME="$test_dir/home" PATH="$test_dir/stub-bin:$PATH" \
+    PL_REGISTRY="$test_dir/registry.tsv" PL_COS_CLAIM="$test_dir/stub-bin/cos-claim" \
+    SNO_REACH_ROOT="$test_dir/reach" SPAWN_TEST_LOG="$bad_dir/exec.log" \
+    SPAWN_TEST_ADDR="executor.test@host" SPAWN_TEST_TMUX_CWD="$test_dir/tmux-cwd" \
+    bash "$selftest_dir/../spawn-exec.sh" --journey j-badpath --repo "$bad_dir/repo" \
+    --budget-h 0.1 --dispatch "$test_dir/dispatch.md" \
+    --class "$(printf 'clo\xe9sure')" --callsign testexec \
+    --addr executor.test@host --log "$bad_dir/exec.log" \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+expected_repo="$(cd -- "$bad_dir/repo" && pwd -P)"
+if [[ "$status" -ne 0 ]] ||
+    ! printf '%s' "$expected_repo" | cmp -s - "$test_dir/tmux-cwd" ||
+    [[ ! -f "$bad_dir/exec.log.dispatch" ||
+       ! -f "$bad_dir/repo/ai-doc/ACTIVE/PL/missions.jsonl" ]] ||
+    ! python3 -c 'import json,sys
+rows=[json.loads(l) for l in open(sys.argv[1],encoding="utf-8")]
+row=rows[-1]
+assert row["repo"].endswith("/caf/repo"), row
+assert row["log"].endswith("/caf/exec.log"), row
+assert row["state_file"].endswith("/caf/exec.log.state"), row
+assert row["class"]=="closure", row' \
+        "$test_dir/home/.local/state/agent-spawns.jsonl"; then
+    printf 'Expected raw invalid-UTF-8 repo/log paths and a decodable spawn ledger, got exit %s\n' \
+        "$status" >&2
+    cat "$test_dir/stdout" "$test_dir/stderr" >&2
+    exit 1
+fi
 
 for flag in --log --repo --pl --cos --journey --stall-min --tick-secs --from; do
     status=0
