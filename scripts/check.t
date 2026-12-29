@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Tests for check.sh step 1 (private paths): a .gitignore name with no slash in it
-# matches at any depth, so a private file nested in a folder must be refused the
-# same way the root one is, and a lookalike name must still pass.
+# matches at any depth, and a name that matches a folder ignores everything inside
+# that folder too, so a private path nested in a folder, or a folder named like a
+# private file, must be refused the same way the root one is. Every path created
+# here is asserted on by name, so dropping any one pattern fails this test, and a
+# lookalike name must still pass.
 set -Eeuo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,36 +42,72 @@ run_check() { # echoes the exit code; stderr lands in $tmp/err
     printf '%s' "$rc"
 }
 
-# Every unanchored private name, nested one folder down, in one commit.
-mkdir -p notes/ai-doc notes/openspec notes/staging notes/dev-scripts notes/.claude notes/.codex
-for f in notes/CLAUDE.md notes/TODO.md.bak notes/ai-doc/secret.md notes/openspec/secret.md \
-         notes/staging/secret.md notes/dev-scripts/secret.sh notes/.claude/settings.json \
-         notes/.codex/config.toml; do
-    printf 'private\n' > "$f"
-done
-mkdir -p other
-printf 'private\n' > other/ai-doc
-printf 'private\n' > other/.claude
-git add -A -f
-git commit -qm nested-private
-rc="$(run_check)"
-if [[ "$rc" == 1 ]] && grep -q 'private path: notes/CLAUDE.md' "$tmp/err" &&
-   grep -q 'private path: notes/ai-doc/secret.md' "$tmp/err" &&
-   grep -q 'private path: notes/.claude/settings.json' "$tmp/err" &&
-   grep -q 'private path: other/ai-doc' "$tmp/err" &&
-   grep -q 'private path: other/.claude' "$tmp/err"; then
-    pass 'nested private paths are refused'
-else
-    fail 'nested private paths are refused' "exit $rc; stderr: $(cat "$tmp/err")"
-fi
+# Create every path in "$@" with private content, commit them in one commit, and
+# require check.sh to refuse each one by name.
+assert_refused() { # $1 = test name, rest = paths
+    local name="$1" path missing=""
+    shift
+    git reset -q --hard "$base"
+    for path in "$@"; do
+        mkdir -p -- "$(dirname -- "$path")"
+        printf 'private\n' > "$path"
+    done
+    git add -A -f
+    git commit -qm refused
+    local rc
+    rc="$(run_check)"
+    for path in "$@"; do
+        grep -qF -- "private path: $path" "$tmp/err" || missing="$missing $path"
+    done
+    if [[ "$rc" == 1 && -z "$missing" ]]; then
+        pass "$name"
+    else
+        fail "$name" "exit $rc; not refused:$missing; stderr: $(cat "$tmp/err")"
+    fi
+}
 
-# Lookalike names are not private: only the exact component names are.
+# Every unanchored private name nested in a folder, and every private name used
+# as a folder itself, at the root and nested.
+assert_refused 'nested and folder-named private paths are refused' \
+    notes/ai-doc/secret.md notes/openspec/secret.md notes/staging/secret.md \
+    notes/dev-scripts/secret.sh notes/.claude/settings.json notes/.codex/config.toml \
+    other/ai-doc other/openspec other/staging other/dev-scripts other/.claude other/.codex \
+    notes/CLAUDE.md CLAUDE.md/inside.md deep/notes/CLAUDE.md/inside.md \
+    notes/TODO.md.bak TODO.md/inside.md deep/TODO.md.bak/inside.md \
+    other/.env .env/production notes/.env/production \
+    other/.env.local .env.local/inside notes/.env.local/inside \
+    notes/cert.pem cert.pem/inside notes/cert.key cert.key/inside \
+    notes/cert.p12 cert.p12/inside notes/cert.pfx cert.pfx/inside \
+    other/.npmrc .npmrc/inside notes/.npmrc/inside \
+    tests/inside deploy.sh/inside scripts/publish.sh/inside \
+    scripts/e2e/inside scripts/fixtures/inside scripts/selftest/inside \
+    skills/a/b/docs/secret.md skills/a/b/tests/secret.md skills/a/b/sidecar/secret.md \
+    skills/a/b/PRD-secret.md skills/a/b/PRDfoo/inside.md \
+    skills/a/reports/secret.md skills/reports/secret.md \
+    skills/a/prd/secret.md skills/prd/secret.md \
+    skills/a/PROBE-RESULTS.txt skills/PROBE-RESULTS.txt \
+    skills/a/LESSIONS.md skills/LESSIONS.md/inside.md skills/b/LESSIONS.md/inside.md \
+    skills/x.private.y skills/a/y.private.z \
+    skills/a/y.sha256 skills/x.sha256/inside \
+    skills/a/.managed-by-sno-skills skills/.managed-by-sno-skills/inside
+
+# The same names at the root, and the anchored names as plain files.
+assert_refused 'root and anchored private paths are refused' \
+    ai-doc openspec staging dev-scripts .claude .codex \
+    CLAUDE.md TODO.md .env .env.local cert.pem cert.key cert.p12 cert.pfx .npmrc \
+    tests deploy.sh scripts/publish.sh scripts/e2e scripts/fixtures scripts/selftest
+
+# Lookalike names are not private: only the exact component names are, anchored
+# names stay at the root, and .env.example is the one allowed env file.
 git reset -q --hard "$base"
-mkdir -p notes/ai-doc-notes
-printf 'public\n' > notes/my-CLAUDE.md
-printf 'public\n' > notes/CLAUDE.md.bak
-printf 'public\n' > notes/ai-doc-notes/readme.md
-printf 'public\n' > notes/.clauderc
+for path in notes/my-CLAUDE.md notes/CLAUDE.md.bak other/CLAUDE.md.bak/inside.md \
+            notes/ai-doc-notes/readme.md notes/staging-notes/readme.md notes/.clauderc \
+            notes/.codexrc notes/TODO.txt notes/.envrc .env.example notes/.env.example \
+            notes/cert.pem.bak notes/my.pem.txt other/tests/inside.md other/deploy.sh \
+            skills/a/reports.txt skills/a/docs/secret.md; do
+    mkdir -p -- "$(dirname -- "$path")"
+    printf 'public\n' > "$path"
+done
 git add -A
 git commit -qm lookalikes
 rc="$(run_check)"
