@@ -189,13 +189,13 @@ case "$budget_h" in ''|*[!0-9.]*|.|*.*.*) echo "spawn-exec: --budget-h must be a
 # JSON-ledger fields are written by naive printf — strip anything that could
 # break a JSON string or forge records (quotes, backslashes, control bytes,
 # invalid UTF-8 — iconv -c drops it; one raw byte makes the ledger undecodable).
-# Path values (repo, log, fence) stay raw: they name real folders and files, so
-# dropping a byte from one would cd into, or write beside, the wrong place.
-# They are sanitized only where the spawn record is written to the ledger.
+# repo and log name real folders and files, so they keep bytes that are not
+# UTF-8; those are dropped only where the spawn record is written to the ledger.
 sane() { printf '%s' "${1:-}" | { iconv -f UTF-8 -t UTF-8 -c 2>/dev/null || true; } | tr '[:cntrl:]' ' ' | tr -d '\\"'; }
 journey="$(sane "$journey")"; kind="$(sane "$kind")"; resume="$(sane "$resume")"
 runtime="$(sane "$runtime")"; addr="$(sane "$addr")"
 callsign="$(sane "$callsign")"
+repo="$(printf '%s' "$repo" | tr '[:cntrl:]' ' ' | tr -d '\\"')"; log="$(printf '%s' "$log" | tr '[:cntrl:]' ' ' | tr -d '\\"')"
 
 # budget arithmetic (awk — no bc dependency); grace = 1.5 * budget.
 # One external controller sends TERM at T and KILL exactly at the 1.5T wall.

@@ -465,6 +465,8 @@ if ! python3 -c 'import json,sys; [json.loads(l) for l in open(sys.argv[1])]' \
     printf 'Expected decodable callsign ledger after invalid-UTF-8 label\n' >&2
     exit 1
 fi
+# spawn-exec.sh needs systemd, and macOS refuses such a folder name: Linux only.
+if [[ "$(uname -s)" == Linux ]]; then
 # spawn-exec.sh: a repo/log path carrying invalid UTF-8 must reach cd, tmux -c
 # and the log files byte for byte; only the ledger record drops the bad bytes.
 bad_dir="$test_dir/$(printf 'caf\xe9')"
@@ -528,6 +530,25 @@ assert row["class"]=="closure", row' \
         "$status" >&2
     cat "$test_dir/stdout" "$test_dir/stderr" >&2
     exit 1
+fi
+
+# A quote in the log path is dropped before the file is made, so the ledger names the real file.
+rm -f -- "$test_dir/tmux-cwd.session"
+status=0
+HOME="$test_dir/home" PATH="$test_dir/stub-bin:$PATH" \
+    PL_REGISTRY="$test_dir/registry.tsv" PL_COS_CLAIM="$test_dir/stub-bin/cos-claim" \
+    SNO_REACH_ROOT="$test_dir/reach" SPAWN_TEST_LOG="$test_dir/quote.log" \
+    SPAWN_TEST_ADDR="executor.quote@host" SPAWN_TEST_TMUX_CWD="$test_dir/tmux-cwd" \
+    bash "$selftest_dir/../spawn-exec.sh" --journey j-quote --repo "$bad_dir/repo" \
+    --budget-h 0.1 --dispatch "$test_dir/dispatch.md" --class closure --callsign testquote \
+    --addr executor.quote@host --log "$test_dir/quo\"te.log" \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+recorded="$(tail -n 1 "$test_dir/home/.local/state/agent-spawns.jsonl" | jq -r .log)"
+if [[ "$status" -ne 0 || "$recorded" != "$test_dir/quote.log" || ! -f "$recorded.dispatch" ]]; then
+    printf 'Expected the spawn ledger to name the real log file, got exit %s and %s\n' "$status" "$recorded" >&2
+    cat "$test_dir/stdout" "$test_dir/stderr" >&2
+    exit 1
+fi
 fi
 
 for flag in --log --repo --pl --cos --journey --stall-min --tick-secs --from; do
