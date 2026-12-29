@@ -74,6 +74,17 @@ else
     fail 'a model name in a binary file is refused' "exit $rc; stderr: $(cat "$tmp/err")"
 fi
 
+# A model name touching high bytes is refused even under a UTF-8 locale, where
+# grep would otherwise read a high byte as a letter and \b would miss the match.
+rm -- "$unit/skill/blob.bin"
+printf '\223\245gpt-5\303\0y' > "$unit/skill/blob.bin"
+rc="$(export LC_ALL=C.UTF-8; run_check)"
+if [[ "$rc" == 1 ]] && grep -q 'skill/blob.bin:1:gpt-5' "$tmp/err"; then
+    pass 'a model name beside high bytes is refused under a UTF-8 locale'
+else
+    fail 'a model name beside high bytes is refused under a UTF-8 locale' "exit $rc; stderr: $(cat "$tmp/err")"
+fi
+
 # The plain-text hit is still refused.
 rm -- "$unit/skill/blob.bin"
 printf '%s\n' "$home_path" > "$unit/skill/notes.txt"
