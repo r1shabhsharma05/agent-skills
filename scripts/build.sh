@@ -88,8 +88,10 @@ sync() {
       fi
     done <<<"$skill_dirs"
     # Every skill the marketplace promises the standalone plugin must be in the copy: a name the
-    # loop above could not read would otherwise drop the skill with no word anywhere.
-    missing="$(comm -23 <(LC_ALL=C sort <<<"$wanted") <(LC_ALL=C sort <<<"$copied"))"
+    # loop above could not read would otherwise drop the skill with no word anywhere. comm collates
+    # in LC_ALL=C too: its inputs are C-sorted, and under a locale collation comm calls them out of
+    # order and can report a copied skill as missing.
+    missing="$(LC_ALL=C comm -23 <(LC_ALL=C sort <<<"$wanted") <(LC_ALL=C sort <<<"$copied"))"
     [[ -z "$missing" ]] || die "standalone: no SKILL.md provides these marketplace skills: $missing"
     cp -a -- "$tree/LICENSE" "$standalone/LICENSE"
     cp -a -- "$tree/SECURITY.md" "$standalone/SECURITY.md"
