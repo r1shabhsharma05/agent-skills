@@ -807,6 +807,17 @@ case_receipt_orphan_end() {
 }
 check "receipt counts a failed end whose start is outside the window" case_receipt_orphan_end
 
+case_receipt_orphan_end_no_probe() {
+    local ledger="$ROOT/ledger-receipt-orphan-noprobe.jsonl" out="$ROOT/receipt-orphan-noprobe.out" rc=0
+    printf '%s\n' \
+        '{"event":"start","run":"r1","ts":"2026-12-26T23:59:00","round":1,"cap":3,"kind":"plan","targets":["/x/plan.md"]}' \
+        '{"event":"end","run":"r1","ts":"2026-12-27T00:01:00","round":1,"cap":3,"outcome":"success","verdict":"ok","high":0,"kind":"plan","probe":false,"targets":["/x/plan.md"]}' > "$ledger"
+    STATS_FILE="$ledger" bash "$RECEIPT" --since 2026-12-27 --check >"$out" 2>&1 || rc=$?
+    [[ "$rc" -eq 0 ]] || return 1
+    grep -q 'done' "$out" && grep -q 'no evidence file — claims unverified, not refuted' "$out"
+}
+check "receipt notes a no-probe plan end whose start is outside the window" case_receipt_orphan_end_no_probe
+
 case_receipt_non_object_line() {
     local ledger="$ROOT/ledger-receipt-non-object.jsonl" out="$ROOT/receipt-non-object.out" err="$ROOT/receipt-non-object.err"
     printf '%s\n' '[1, 2]' '5' \
