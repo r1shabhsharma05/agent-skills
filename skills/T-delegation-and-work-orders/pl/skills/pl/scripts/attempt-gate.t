@@ -145,6 +145,12 @@ printf 'attempt: binary-slug #1 — success check: true\n\000attempt: binary-slu
 run 3 'binary card refuses the third attempt' -- check --slug binary-slug --scan "$tmp/binary-card"
 expect_out 'binary card prints refusal' 'REFUSED attempts=2 slug=binary-slug'
 
+# A byte that is not UTF-8 on the tag's own line (a card cut inside the dash) must not
+# hide the tag: macOS grep finds nothing on such a line under a UTF-8 locale.
+mkdir -p "$tmp/cut-card"
+printf 'attempt: cut-slug #2 \342\200\n' >"$tmp/cut-card/card"
+run 3 'a tag line cut inside a character still counts' -- check --slug cut-slug --scan "$tmp/cut-card"
+
 # The symlinked inbox also counts when it is the scan path itself, not only
 # nested inside one (macOS BSD grep -R does not follow it without -S).
 run 0 'direct symlinked inbox count succeeds' -- count --slug linked-slug --scan "$tmp/linked-parent/inbox"
@@ -183,6 +189,14 @@ if [[ "$(id -u)" -ne 0 ]]; then
     run 65 'unreadable card exits 65, never a silent zero' -- check --slug locked-slug --scan "$tmp/unreadable"
     chmod 644 "$tmp/unreadable/card"
 fi
+
+# A relative scan path that starts with "-" is a path, not a find option:
+# read as one, it drops out of the scan and the count silently reads zero.
+mkdir -p "$tmp/dash/empty" "$tmp/dash/-d"
+printf 'attempt: dash-slug #2 — success check: true\n' >"$tmp/dash/-d/card"
+cd "$tmp/dash"
+run 3 'scan path starting with a dash refuses the third attempt' -- check --slug dash-slug --scan empty --scan -d
+cd "$OLDPWD"
 
 # Usage errors are loud.
 run 64 'missing --slug exits 64' -- check --scan "$maildir"

@@ -78,6 +78,7 @@ done
 # so the slug is escaped into the regex instead. A find or grep error (an
 # unreadable card, a broken link) is exit 65, never a silent zero: a partial
 # scan must not read as no attempts, the same rule as a missing path.
+scans=("${scans[@]/#-/./-}")   # find has no "--": a path starting with "-" would be read as an option
 esc=$(printf '%s' "$slug" | sed -e 's/[][\.*^$+?(){}|]/\\&/g')
 file_list=$(mktemp)
 trap 'rm -f -- "$file_list"' EXIT
@@ -112,7 +113,7 @@ matches=""
 offset=0
 while (( offset < ${#files[@]} )); do
   grep_rc=0
-  batch=$(grep -ahoE "attempt: ${esc} #[0-9]+" -- "${files[@]:offset:500}") || grep_rc=$?
+  batch=$(LC_ALL=C grep -ahoE "attempt: ${esc} #[0-9]+" -- "${files[@]:offset:500}") || grep_rc=$?
   if (( grep_rc > 1 )); then
     printf 'attempt-gate: the scan did not finish (grep exit %s) — refusing to count a partial scan as zero attempts\n' "$grep_rc" >&2
     exit 65
