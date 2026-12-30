@@ -80,10 +80,11 @@ expect_refused() { # name, text the refusal must name
 ln -s ../skill/scripts/tool "$unit/public-bin/tool"
 expect_pass 'a public-bin link with .. into the unit passes'
 
-# Deeper inside public-bin/ is still in public-bin/.
+# Only a link directly in public-bin/ may climb; sno setup refuses deeper ones.
 mkdir -p "$unit/public-bin/sub"
 ln -s ../../skill/scripts/tool "$unit/public-bin/sub/tool"
-expect_pass 'a link deeper in public-bin with .. passes'
+expect_refused 'a link deeper in public-bin with .. is refused' \
+    'public-bin/sub/tool: symlink target ../../skill/scripts/tool'
 rm -rf -- "$unit/public-bin/sub"
 
 # The same climb from a skill folder dangles once that folder is copied alone.

@@ -129,7 +129,7 @@ for dirpath, dirnames, filenames in os.walk(root):
         resolved = os.path.realpath(path)
         relative = os.path.relpath(path, root)
         parts = relative.split(os.sep)
-        in_public_bin = len(parts) > 1 and parts[0] == "public-bin"
+        in_public_bin = len(parts) == 2 and parts[0] == "public-bin"
         if os.path.isabs(target):
             bad.append(f"{relative}: absolute symlink target {target}")
         elif not in_public_bin and ".." in target.split("/"):
