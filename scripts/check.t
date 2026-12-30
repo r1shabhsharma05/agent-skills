@@ -57,7 +57,7 @@ assert_refused() { # $1 = test name, rest = paths
     local rc
     rc="$(run_check)"
     for path in "$@"; do
-        grep -qF -- "private path: $path" "$tmp/err" || missing="$missing $path"
+        grep -qxF -- "check: private path: $path" "$tmp/err" || missing="$missing $path"
     done
     if [[ "$rc" == 1 && -z "$missing" ]]; then
         pass "$name"
@@ -69,6 +69,8 @@ assert_refused() { # $1 = test name, rest = paths
 # Every unanchored private name nested in a folder, and every private name used
 # as a folder itself, at the root and nested.
 assert_refused 'nested and folder-named private paths are refused' \
+    ai-doc/secret.md openspec/secret.md staging/secret.md dev-scripts/secret.sh \
+    .claude/settings.json .codex/config.toml \
     notes/ai-doc/secret.md notes/openspec/secret.md notes/staging/secret.md \
     notes/dev-scripts/secret.sh notes/.claude/settings.json notes/.codex/config.toml \
     other/ai-doc other/openspec other/staging other/dev-scripts other/.claude other/.codex \
@@ -86,10 +88,11 @@ assert_refused 'nested and folder-named private paths are refused' \
     skills/a/reports/secret.md skills/reports/secret.md \
     skills/a/prd/secret.md skills/prd/secret.md \
     skills/a/PROBE-RESULTS.txt skills/PROBE-RESULTS.txt \
-    skills/a/LESSIONS.md skills/LESSIONS.md/inside.md skills/b/LESSIONS.md/inside.md \
+    skills/a/LESSIONS.md skills/LESSIONS.md skills/LESSIONS.md/inside.md skills/b/LESSIONS.md/inside.md \
     skills/x.private.y skills/a/y.private.z \
     skills/a/y.sha256 skills/x.sha256/inside \
-    skills/a/.managed-by-sno-skills skills/.managed-by-sno-skills/inside
+    skills/a/.managed-by-sno-skills skills/.managed-by-sno-skills \
+    skills/.managed-by-sno-skills/inside skills/b/.managed-by-sno-skills/x
 
 # The same names at the root, and the anchored names as plain files.
 assert_refused 'root and anchored private paths are refused' \
