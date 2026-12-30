@@ -2,6 +2,27 @@
 
 One section per release, headed by its version. `scripts/release.sh` puts that section at the top of the release page, where every line break shows, so keep each paragraph on one line.
 
+## 1.7.9
+
+### Self Learning starts with your newest night
+
+Self Learning sends the conversations of a night to the cloud, and one night has a limited time for it. It used to send the oldest saved night first. If a few nights had piled up, what you did today waited behind them for days.
+
+- **The newest night goes first.** Older nights follow when there is time left.
+- **An upload cut off halfway goes first, once.** The part that was already judged is not paid for again.
+- **What you mark to leave out stays out.** A conversation marked "drop" after its night was saved is no longer sent.
+- **How it went on our machine.** The first night with this order sent all of that night's conversations and brought 127 new lessons. The two nights before it brought none.
+
+### Fixed
+
+- `pl`: a file renamed out of an agent's allowed folder passed the check on what that agent may change. Fixed by [@r1shabhsharma05](https://github.com/r1shabhsharma05).
+- `pl` and `peer-review`: a number written with a zero in front, such as `08`, was refused or read as a different number. Fixed by [@r1shabhsharma05](https://github.com/r1shabhsharma05).
+- `pl`: one odd line in a state file ended two checks with a Python error. Fixed by [@Musharraf-nawaz](https://github.com/Musharraf-nawaz) and [@AyushX1602](https://github.com/AyushX1602).
+- `pl`: the task list gives one clear line when `TODO_STALE_DAYS` is not a whole number. Fixed by [@AyushX1602](https://github.com/AyushX1602).
+- `pl`: a task or a note with the text `help` is saved. It used to print the usage and write nothing. Fixed by [@GrampHoang](https://github.com/GrampHoang).
+- `pl`: an empty `--arg` is refused when you ask whether a script is running. It used to answer for a different run. Fixed by [@PhaNtoM-GHosT-11101](https://github.com/PhaNtoM-GHosT-11101).
+- `deliver`: a check with a blank description no longer counts as proven. Fixed by [@GrampHoang](https://github.com/GrampHoang).
+
 ## 1.7.8
 
 ### `think-deeper` now questions its final answer too

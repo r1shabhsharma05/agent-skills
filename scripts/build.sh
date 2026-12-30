@@ -38,9 +38,24 @@ for path in sorted((tree / "skills").rglob("*")):
 PY
 }
 
+# skill_name <SKILL.md> — the frontmatter name, read as YAML: a quoted value, a trailing comment or
+# CRLF line endings are the same name, and a name: line in the body is not the skill's name.
+skill_name() {
+  python3 - "$1" <<'PY'
+import pathlib, sys, yaml
+lines = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()
+name = ""
+if lines and lines[0] == "---" and "---" in lines[1:]:
+    data = yaml.safe_load("\n".join(lines[1:lines.index("---", 1)]))
+    if isinstance(data, dict) and isinstance(data.get("name"), str):
+        name = data["name"]
+print(name)
+PY
+}
+
 # sync <tree> — regenerate the generated files inside <tree> from the skills it holds.
 sync() {
-  local tree="$1" marketplace skill_dirs claude_dirs codex_dirs codex_manifest standalone wanted dir name
+  local tree="$1" marketplace skill_dirs claude_dirs codex_dirs codex_manifest standalone wanted dir name copied missing
   sno_tools "$tree" >/dev/null
   marketplace="$tree/.claude-plugin/marketplace.json"
   [[ -f "$marketplace" ]] || die "$marketplace is missing"
@@ -63,10 +78,21 @@ sync() {
     rm -rf -- "$standalone/skills"
     mkdir -p -- "$standalone/skills"
     wanted="$(jq -r '.plugins[] | select(.name == "sno-agent-skills-standalone") | .skills[] | sub("^\\./skills/"; "")' "$marketplace")"
+    copied=""
     while IFS= read -r dir; do
-      name="$(sed -n 's/^name: *//p' "$tree/$dir/SKILL.md" | head -n 1)"
-      if grep -qxF -- "$name" <<<"$wanted"; then cp -a -- "$tree/$dir" "$standalone/skills/$name"; fi
+      name="$(skill_name "$tree/$dir/SKILL.md")" || die "cannot read the frontmatter of $dir/SKILL.md"
+      if grep -qxF -- "$name" <<<"$wanted"; then
+        grep -qxF -- "$name" <<<"$copied" && die "standalone: two skills are named '$name'"
+        cp -a -- "$tree/$dir" "$standalone/skills/$name"
+        copied+="$name"$'\n'
+      fi
     done <<<"$skill_dirs"
+    # Every skill the marketplace promises the standalone plugin must be in the copy: a name the
+    # loop above could not read would otherwise drop the skill with no word anywhere. comm collates
+    # in LC_ALL=C too: its inputs are C-sorted, and under a locale collation comm calls them out of
+    # order and can report a copied skill as missing.
+    missing="$(LC_ALL=C comm -23 <(LC_ALL=C sort <<<"$wanted") <(LC_ALL=C sort <<<"$copied"))"
+    [[ -z "$missing" ]] || die "standalone: no SKILL.md provides these marketplace skills: $missing"
     cp -a -- "$tree/LICENSE" "$standalone/LICENSE"
     cp -a -- "$tree/SECURITY.md" "$standalone/SECURITY.md"
   fi

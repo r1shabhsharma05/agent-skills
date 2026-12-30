@@ -234,6 +234,21 @@ if [[ "$status" -ne 3 ]] || ! grep -Fxq '  evil.md' "$test_dir/stdout"; then
     exit 1
 fi
 
+quote_repo="$test_dir/quote-repo"
+mkdir -p "$quote_repo/docs"
+git -C "$quote_repo" init -q
+printf 'x\n' > "$quote_repo/docs/a\"b.md"
+git -C "$quote_repo" add -A
+git -C "$quote_repo" -c user.name=t -c user.email=t@example.com commit -qm 'add quoted filename'
+status=0
+bash "$selftest_dir/../fence-check.sh" --repo "$quote_repo" --commit HEAD --fence "$test_dir/docs.fence" \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+if [[ "$status" -ne 0 ]] || ! grep -q '^PASS:' "$test_dir/stdout"; then
+    printf 'fence-check.sh --commit: a quoted filename inside the fence was rejected, got exit %s\n' "$status" >&2
+    cat -- "$test_dir/stdout" "$test_dir/stderr" >&2
+    exit 1
+fi
+
 mkdir -p "$test_dir/not a repo"
 status=0
 bash "$selftest_dir/../fence-check.sh" --repo "$test_dir/not a repo" --worktree --fence "$test_dir/docs.fence" \
@@ -273,6 +288,15 @@ for flag in --journey --grace-mins --stall-mins --max-hours --gpus --tick-secs; 
     if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
         ! cmp -s - "$test_dir/stderr" <<< "gpu-watch: $flag needs a value"; then
         printf 'gpu-watch.sh %s: expected exit 2, empty stdout and only the missing-value error on stderr, got exit %s\n' "$flag" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+    status=0
+    HOME="$test_dir/home" bash "$selftest_dir/../gpu-watch.sh" "$flag" "" \
+        >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 2 || -s "$test_dir/stdout" ]] ||
+        ! cmp -s - "$test_dir/stderr" <<< "gpu-watch: $flag needs a value"; then
+        printf 'gpu-watch.sh %s "": expected exit 2, empty stdout and only the missing-value error on stderr, got exit %s\n' "$flag" "$status" >&2
         cat -- "$test_dir/stderr" >&2
         exit 1
     fi
@@ -365,6 +389,25 @@ for flag in --journey --remaining --note --class --cycle; do
     fi
 done
 
+# A count past signed 64-bit wraps in Bash arithmetic: 2^64 recorded as
+# remaining 0 and the verdict read CLOSED. Both numeric options refuse it
+# and record nothing.
+for flag_args in '--remaining 18446744073709551616' '--remaining 5 --cycle 18446744073709551617'; do
+    flag=${flag_args%% *}
+    [[ $flag_args == *--cycle* ]] && flag=--cycle
+    status=0
+    # shellcheck disable=SC2086  # the two fixed cases above, split on purpose
+    HOME="$test_dir/home" bash "$selftest_dir/../convergence-watch.sh" record --journey too-large $flag_args \
+        >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+    if [[ "$status" -ne 64 || -s "$test_dir/stdout" ]] ||
+        ! cmp -s - "$test_dir/stderr" <<< "convergence-watch: $flag is too large" ||
+        [[ -e "$test_dir/home/.local/state/convergence/too-large.jsonl" ]]; then
+        printf 'convergence-watch.sh record %s: expected exit 64, empty stdout, only the too-large error on stderr and no recorded sample, got exit %s\n' "$flag_args" "$status" >&2
+        cat -- "$test_dir/stderr" >&2
+        exit 1
+    fi
+done
+
 state_dir=$test_dir/home/.local/state/convergence
 mkdir -p "$state_dir"
 cat >"$state_dir/mixed.jsonl" <<'JSON'
@@ -382,6 +425,130 @@ if [[ "$status" -ne 0 || -s "$test_dir/stderr" ]] ||
     printf 'Expected convergence despite non-object JSON lines, got exit %s\n' "$status" >&2
     cat "$test_dir/stdout" "$test_dir/stderr" >&2
     exit 1
+fi
+
+# A note with bytes that are not valid UTF-8 must not brick the journey:
+# record drops the bad bytes (valid UTF-8 survives) and verdict still reads.
+HOME="$test_dir/home" bash "$selftest_dir/../convergence-watch.sh" record \
+    --journey badnote --remaining 5 --note "$(printf 'caf\xe9 caf\xc3\xa9')" >/dev/null
+HOME="$test_dir/home" bash "$selftest_dir/../convergence-watch.sh" record \
+    --journey badnote --remaining 3 >/dev/null
+status=0
+HOME="$test_dir/home" bash "$selftest_dir/../convergence-watch.sh" verdict --journey badnote \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+if [[ "$status" -ne 0 || -s "$test_dir/stderr" ]] ||
+    ! cmp -s - "$test_dir/stdout" <<< "CONVERGING (5 -> 3)" ||
+    ! python3 -c 'import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; assert rows[0]["note"]=="caf caf\u00e9", rows' \
+        "$state_dir/badnote.jsonl"; then
+    printf 'Expected verdict after invalid-UTF-8 note, got exit %s\n' "$status" >&2
+    cat "$test_dir/stdout" "$test_dir/stderr" >&2
+    exit 1
+fi
+# A state file already carrying a raw invalid byte (written before the fix)
+# must still yield a verdict instead of a decode traceback.
+printf '{"remaining":4,"class":"closure","note":"caf\xe9"}\n{"remaining":2,"class":"closure"}\n' \
+    >"$state_dir/legacy.jsonl"
+status=0
+HOME="$test_dir/home" bash "$selftest_dir/../convergence-watch.sh" verdict --journey legacy \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+if [[ "$status" -ne 0 || -s "$test_dir/stderr" ]] ||
+    ! cmp -s - "$test_dir/stdout" <<< "CONVERGING (4 -> 2)"; then
+    printf 'Expected verdict despite legacy invalid byte, got exit %s\n' "$status" >&2
+    cat "$test_dir/stdout" "$test_dir/stderr" >&2
+    exit 1
+fi
+# Same class in callsign.sh: an invalid-UTF-8 label must leave a decodable ledger.
+HOME="$test_dir/home" bash "$selftest_dir/../callsign.sh" claim --journey j-bad \
+    --repo "$test_dir" --kind executor --label "$(printf 'caf\xe9')" >/dev/null
+if ! python3 -c 'import json,sys; [json.loads(l) for l in open(sys.argv[1])]' \
+    "$test_dir/home/.local/state/agent-callsigns.jsonl"; then
+    printf 'Expected decodable callsign ledger after invalid-UTF-8 label\n' >&2
+    exit 1
+fi
+# spawn-exec.sh needs systemd, and macOS refuses such a folder name: Linux only.
+if [[ "$(uname -s)" == Linux ]]; then
+# spawn-exec.sh: a repo/log path carrying invalid UTF-8 must reach cd, tmux -c
+# and the log files byte for byte; only the ledger record drops the bad bytes.
+bad_dir="$test_dir/$(printf 'caf\xe9')"
+mkdir -p -- "$bad_dir/repo" "$test_dir/stub-bin"
+printf 'do the thing\n' >"$test_dir/dispatch.md"
+printf 'repo\tlane\taddr\tx\tx\tcos\tstate\nrepo\tmain\tpl.test@host\tx\tx\t-\tACTIVE\n' \
+    >"$test_dir/registry.tsv"
+for stub in codex sno systemd-run cos-claim; do
+    printf '#!/usr/bin/env bash\nexit 0\n' >"$test_dir/stub-bin/$stub"
+done
+cat >"$test_dir/stub-bin/systemctl" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in *ControlGroup*) printf '/user.slice/spawn-test.scope\n' ;; esac
+exit 0
+STUB
+cat >"$test_dir/stub-bin/tmux" <<'STUB'
+#!/usr/bin/env bash
+case "$1" in
+    has-session) [[ -f "$SPAWN_TEST_TMUX_CWD.session" ]] ;;
+    new-session)
+        printf '%s' "$6" >"$SPAWN_TEST_TMUX_CWD"
+        touch "$SPAWN_TEST_TMUX_CWD.session"
+        spawn_id="$(sed -n 's/^startup_spawn_id=//p' "$SPAWN_TEST_LOG.runner")"
+        jq -nc --arg sid "$spawn_id" \
+            '{spawn_id:$sid,state:"registered",reason:""}' >"$SPAWN_TEST_LOG.startup"
+        mkdir -p -- "$SNO_REACH_ROOT/$SPAWN_TEST_ADDR"
+        jq -nc --arg a "$SPAWN_TEST_ADDR" \
+            '{address:$a,channel:"tmux",identity:{kind:"tmux-pane",value:"%1"}}' \
+            >"$SNO_REACH_ROOT/$SPAWN_TEST_ADDR/reachable.json"
+        ;;
+    list-panes)
+        case "$*" in *pane_pid*) printf '4242\n' ;; *) printf '%%1\n' ;; esac ;;
+    *) exit 0 ;;
+esac
+STUB
+chmod +x "$test_dir/stub-bin"/*
+status=0
+HOME="$test_dir/home" PATH="$test_dir/stub-bin:$PATH" \
+    PL_REGISTRY="$test_dir/registry.tsv" PL_COS_CLAIM="$test_dir/stub-bin/cos-claim" \
+    SNO_REACH_ROOT="$test_dir/reach" SPAWN_TEST_LOG="$bad_dir/exec.log" \
+    SPAWN_TEST_ADDR="executor.test@host" SPAWN_TEST_TMUX_CWD="$test_dir/tmux-cwd" \
+    bash "$selftest_dir/../spawn-exec.sh" --journey j-badpath --repo "$bad_dir/repo" \
+    --budget-h 0.1 --dispatch "$test_dir/dispatch.md" \
+    --class "$(printf 'clo\xe9sure')" --callsign testexec \
+    --addr executor.test@host --log "$bad_dir/exec.log" \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+expected_repo="$(cd -- "$bad_dir/repo" && pwd -P)"
+if [[ "$status" -ne 0 ]] ||
+    ! printf '%s' "$expected_repo" | cmp -s - "$test_dir/tmux-cwd" ||
+    [[ ! -f "$bad_dir/exec.log.dispatch" ||
+       ! -f "$bad_dir/repo/ai-doc/ACTIVE/PL/missions.jsonl" ]] ||
+    ! python3 -c 'import json,sys
+rows=[json.loads(l) for l in open(sys.argv[1],encoding="utf-8")]
+row=rows[-1]
+assert row["repo"].endswith("/caf/repo"), row
+assert row["log"].endswith("/caf/exec.log"), row
+assert row["state_file"].endswith("/caf/exec.log.state"), row
+assert row["class"]=="closure", row' \
+        "$test_dir/home/.local/state/agent-spawns.jsonl"; then
+    printf 'Expected raw invalid-UTF-8 repo/log paths and a decodable spawn ledger, got exit %s\n' \
+        "$status" >&2
+    cat "$test_dir/stdout" "$test_dir/stderr" >&2
+    exit 1
+fi
+
+# A quote in the log path is dropped before the file is made, so the ledger names the real file.
+rm -f -- "$test_dir/tmux-cwd.session"
+status=0
+HOME="$test_dir/home" PATH="$test_dir/stub-bin:$PATH" \
+    PL_REGISTRY="$test_dir/registry.tsv" PL_COS_CLAIM="$test_dir/stub-bin/cos-claim" \
+    SNO_REACH_ROOT="$test_dir/reach" SPAWN_TEST_LOG="$test_dir/quote.log" \
+    SPAWN_TEST_ADDR="executor.quote@host" SPAWN_TEST_TMUX_CWD="$test_dir/tmux-cwd" \
+    bash "$selftest_dir/../spawn-exec.sh" --journey j-quote --repo "$bad_dir/repo" \
+    --budget-h 0.1 --dispatch "$test_dir/dispatch.md" --class closure --callsign testquote \
+    --addr executor.quote@host --log "$test_dir/quo\"te.log" \
+    >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+recorded="$(tail -n 1 "$test_dir/home/.local/state/agent-spawns.jsonl" | jq -r .log)"
+if [[ "$status" -ne 0 || "$recorded" != "$test_dir/quote.log" || ! -f "$recorded.dispatch" ]]; then
+    printf 'Expected the spawn ledger to name the real log file, got exit %s and %s\n' "$status" "$recorded" >&2
+    cat "$test_dir/stdout" "$test_dir/stderr" >&2
+    exit 1
+fi
 fi
 
 for flag in --log --repo --pl --cos --journey --stall-min --tick-secs --from; do
@@ -458,6 +625,24 @@ if [[ "$(uname -s)" == Linux ]]; then
         cat -- "$test_dir/stderr" >&2
         exit 1
     fi
+fi
+
+# A directory or FIFO as --events must be refused at arm time, not at expiry.
+if [[ "$(uname -s)" == Linux ]]; then
+    mkdir -p -- "$test_dir/events-dir"
+    mkfifo -- "$test_dir/events.fifo"
+    for bad_events in "$test_dir/events-dir" "$test_dir/events.fifo"; do
+        status=0
+        HOME="$test_dir/home" timeout 5 bash "$selftest_dir/../executor-wall.sh" --spawn-id events-check \
+            --term-after 1 --kill-after 2 --events "$bad_events" \
+            >"$test_dir/stdout" 2>"$test_dir/stderr" || status=$?
+        if [[ "$status" -ne 2 ]] ||
+            ! cmp -s - "$test_dir/stderr" <<< 'executor-wall: --events must be a writable regular file'; then
+            printf 'executor-wall.sh --events %s: expected exit 2 regular-file error, got exit %s\n' "$bad_events" "$status" >&2
+            cat -- "$test_dir/stderr" >&2
+            exit 1
+        fi
+    done
 fi
 
 for flag in --repo; do
