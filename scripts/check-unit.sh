@@ -72,7 +72,7 @@ trap cleanup EXIT
 registry_row() {
   local unit="$1" reg="$SRC/registry.yaml" line cat tier split
   [[ -f "$reg" ]] || die "registry: $reg not found"
-  line="$(grep -E "^[[:space:]]+${unit}:[[:space:]]*\{" -- "$reg" || true)"
+  line="$(LC_ALL=C grep -E "^[[:space:]]+${unit}:[[:space:]]*\{" -- "$reg" || true)"
   [[ -n "$line" ]] || die "registry: unit '$unit' is not in $reg — add a row before publishing"
   cat="$(sed -nE 's/.*\{[^}]*cat:[[:space:]]*([A-Z]).*/\1/p' <<<"$line")"
   tier="$(sed -nE 's/.*[{,][[:space:]]*tier:[[:space:]]*([a-z]+).*/\1/p' <<<"$line")"
@@ -91,10 +91,15 @@ payload_parts() {
 }
 
 # scan_personal <dir> -> prints file:line:match for every hit; returns 1 if any.
+# -a: without it grep calls a file with a NUL byte binary, prints "binary file
+# matches" to stderr instead of the match, and the pattern sails through.
+# LC_ALL=C: the patterns are ASCII with \b boundaries; in a UTF-8 locale grep
+# treats a high byte beside a match as a letter, so \b misses it and the scan
+# depends on the caller's locale.
 scan_personal() {
   local dir="$1" pat hits=0 out
   for pat in "${PERSONAL_PATTERNS[@]}"; do
-    out="$(grep -rnoE -- "$pat" "$dir" 2>/dev/null | sed "s|^$dir/||" || true)"
+    out="$(LC_ALL=C grep -rnoaE -- "$pat" "$dir" 2>/dev/null | sed "s|^$dir/||" || true)"
     if [[ -n "$out" ]]; then printf '%s\n' "$out"; hits=1; fi
   done
   [[ "$hits" -eq 0 ]]

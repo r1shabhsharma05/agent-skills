@@ -91,7 +91,7 @@ _stored_class() { # class from the FIRST VALID json line (never text-grep:
   [ -f "$file" ] || { printf ''; return; }
   python3 - "$file" <<'EOF'
 import json, sys
-for line in open(sys.argv[1]):
+for line in open(sys.argv[1], errors="replace"):
     line = line.strip()
     if not line: continue
     try: o = json.loads(line)
@@ -103,13 +103,26 @@ for line in open(sys.argv[1]):
 EOF
 }
 
+# _decimal <name> <digits>: set <name> to the digits read as a decimal number
+# ("08" is 8, never octal-invalid -> 0), or fail when they do not fit. Bash
+# arithmetic is signed 64-bit and wraps silently: a --remaining of 2^64 would
+# record as 0 and the verdict would read CLOSED for work that never finished,
+# so a value that does not round-trip is refused, never recorded as another
+# number.
+_decimal() {
+  local -n _out="$1"
+  local v="${2#"${2%%[!0]*}"}"
+  _out=$((10#$2))
+  [ "$_out" = "${v:-0}" ]
+}
+
 case "$cmd" in
   record)
     case "$remaining" in ''|*[!0-9]*) echo "convergence-watch: --remaining must be a non-negative integer" >&2; exit 64 ;; esac
-    remaining=$((10#$remaining))   # force base-10: "08" must be 8, never octal-invalid -> 0
+    _decimal remaining "$remaining" || { echo "convergence-watch: --remaining is too large" >&2; exit 64; }
     if [ -n "$cycle" ]; then
       case "$cycle" in *[!0-9]*) echo "convergence-watch: --cycle must be a non-negative integer" >&2; exit 64 ;; esac
-      cycle=$((10#$cycle))
+      _decimal cycle "$cycle" || { echo "convergence-watch: --cycle is too large" >&2; exit 64; }
     fi
     case "$class" in ''|closure|build|review) : ;; *) echo "convergence-watch: --class must be closure|build|review" >&2; exit 64 ;; esac
     _lock
@@ -125,7 +138,9 @@ case "$cmd" in
       fi
       class="$stored"
     fi
-    note="$(printf '%s' "$note" | tr '[:cntrl:]' ' ' | tr -d '\\"')"
+    # iconv -c drops bytes that are not valid UTF-8: one raw byte in the note
+    # would make every later record/verdict crash decoding this file.
+    note="$(printf '%s' "$note" | { iconv -f UTF-8 -t UTF-8 -c 2>/dev/null || true; } | tr '[:cntrl:]' ' ' | tr -d '\\"')"
     printf '{"ts":"%s","remaining":%d,"class":"%s","cycle":%s,"note":"%s"}\n' \
       "$(date -Iseconds)" "$remaining" "$class" "${cycle:-null}" "$note" >> "$file"
     echo "recorded $journey remaining=$remaining class=$class${cycle:+ cycle=$cycle}"
@@ -142,7 +157,7 @@ case "$cmd" in
 import json, sys
 path, klass = sys.argv[1], sys.argv[2]
 rows = []
-for line in open(path):
+for line in open(path, errors="replace"):
     line = line.strip()
     if not line: continue
     try: o = json.loads(line)
